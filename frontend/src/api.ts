@@ -1,0 +1,65 @@
+export type Player = { id: number; name: string };
+export type Game = { id: number; name: string; scoring_type: string };
+export type ScoringType = { key: string; label: string; description: string };
+export type Result = {
+  player_id: number;
+  player_name: string;
+  score: number;
+  rank: number;
+  is_winner: boolean;
+};
+export type Play = {
+  id: number;
+  game_id: number;
+  game_name: string;
+  scoring_type: string;
+  played_on: string;
+  results: Result[];
+  winner_ids: number[];
+  absent_player_ids: number[];
+};
+export type NewPlay = {
+  game_id: number;
+  played_on: string;
+  results: { player_id: number; score: number }[];
+};
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(`/api${path}`, {
+    method,
+    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!res.ok) {
+    let message = `Something went wrong (${res.status})`;
+    try {
+      const data = await res.json();
+      if (typeof data.detail === "string") message = data.detail;
+      else if (Array.isArray(data.detail) && data.detail[0]?.msg) message = data.detail[0].msg;
+    } catch {
+      /* keep the generic message */
+    }
+    throw new Error(message);
+  }
+  return res.status === 204 ? (undefined as T) : res.json();
+}
+
+export const api = {
+  players: () => request<Player[]>("GET", "/players"),
+  addPlayer: (name: string) => request<Player>("POST", "/players", { name }),
+  renamePlayer: (id: number, name: string) => request<Player>("PUT", `/players/${id}`, { name }),
+  deletePlayer: (id: number) => request<void>("DELETE", `/players/${id}`),
+
+  games: () => request<Game[]>("GET", "/games"),
+  addGame: (name: string, scoring_type: string) =>
+    request<Game>("POST", "/games", { name, scoring_type }),
+  updateGame: (id: number, name: string, scoring_type: string) =>
+    request<Game>("PUT", `/games/${id}`, { name, scoring_type }),
+  deleteGame: (id: number) => request<void>("DELETE", `/games/${id}`),
+
+  scoringTypes: () => request<ScoringType[]>("GET", "/scoring-types"),
+
+  plays: () => request<Play[]>("GET", "/plays"),
+  addPlay: (play: NewPlay) => request<Play>("POST", "/plays", play),
+  deletePlay: (id: number) => request<void>("DELETE", `/plays/${id}`),
+};

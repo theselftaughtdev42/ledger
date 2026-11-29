@@ -1,0 +1,73 @@
+from datetime import date
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+class NameIn(BaseModel):
+    name: str = Field(min_length=1, max_length=50)
+
+    @field_validator("name")
+    @classmethod
+    def strip(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("Name can't be blank")
+        return v
+
+
+class PlayerIn(NameIn):
+    pass
+
+
+class PlayerOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    name: str
+
+
+class GameIn(NameIn):
+    name: str = Field(min_length=1, max_length=80)
+    scoring_type: str = "highest_score"
+
+
+class GameOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    name: str
+    scoring_type: str
+
+
+class ScoringTypeOut(BaseModel):
+    key: str
+    label: str
+    description: str
+
+
+class ResultIn(BaseModel):
+    player_id: int
+    score: int
+
+
+class PlayIn(BaseModel):
+    game_id: int
+    played_on: date
+    results: list[ResultIn] = Field(min_length=2)
+
+
+class ResultOut(BaseModel):
+    player_id: int
+    player_name: str
+    score: int
+    rank: int
+    is_winner: bool
+
+
+class PlayOut(BaseModel):
+    id: int
+    game_id: int
+    game_name: str
+    scoring_type: str
+    played_on: date
+    results: list[ResultOut]
+    winner_ids: list[int]
+    absent_player_ids: list[int]

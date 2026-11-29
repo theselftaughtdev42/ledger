@@ -1,0 +1,1 @@
+{"root":["./src/App.tsx","./src/api.ts","./src/colors.ts","./src/main.tsx","./src/useData.ts","./src/components/LogGameForm.tsx","./src/components/PlayCard.tsx","./src/pages/Admin.tsx","./src/pages/Home.tsx","./src/pages/LogGamePage.tsx","./vite.config.ts"],"version":"5.6.3"}
