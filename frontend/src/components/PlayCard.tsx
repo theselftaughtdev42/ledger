@@ -27,7 +27,10 @@ export default function PlayCard({
         {play.results.map((r) => (
           <li key={r.player_id} className={r.is_winner ? "win" : ""}>
             <span className="dot" style={{ background: colorFor(r.player_id, players) }} />
-            <span className="grow">{r.player_name}</span>
+            <span className="grow name">
+              {r.player_name}
+              {r.is_winner && <Crown />}
+            </span>
             {r.score !== null && (
               <span className={r.score < 0 ? "neg" : ""}>{r.score < 0 ? `−${Math.abs(r.score)}` : r.score}</span>
             )}
@@ -55,5 +58,19 @@ export default function PlayCard({
         )}
       </div>
     </article>
+  );
+}
+
+function Crown() {
+  return (
+    <svg className="crown" viewBox="0 0 26 22" role="img" aria-label="Winner">
+      <path
+        d="M3 19 L5 4 L10 11 L13 2 L16 11 L21 4 L23 19 Z"
+        fill="#FFFFFF"
+        stroke="currentColor"
+        strokeWidth="2.5"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
