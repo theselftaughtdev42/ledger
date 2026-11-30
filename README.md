@@ -37,7 +37,7 @@ Data is stored in `backend/ledger.db` (SQLite). Set `LEDGER_DATABASE_URL` to put
 
 ### Changing the database
 
-Ledger upgrades its database with [Alembic](https://alembic.sqlalchemy.org/) every time it starts, so a new image upgrades the data on its volume by itself. Migrations live in `backend/app/migrations/versions`. After changing `backend/app/models.py`, run `make migration m="what changed"`, check the generated file, and commit it. A database made before Ledger had migrations is recognised and kept as it is.
+Ledger upgrades its database with [Alembic](https://alembic.sqlalchemy.org/) every time it starts, so a new image upgrades the data on its volume by itself. Migrations live in `backend/app/migrations/versions`. After changing `backend/app/models.py`, run `make migration m="what changed"`, check the generated file, and commit it. A database made before Ledger had migrations is recognised and kept as it is. Each start runs all pending migrations in one transaction with SQLite's foreign keys off (so table rebuilds can't cascade-delete rows), checks references afterwards, and rolls everything back if anything fails.
 
 ## Tests
 
@@ -113,4 +113,4 @@ Every pull request runs the tests and builds the image without publishing it. Ba
 
 ## Adding a scoring type
 
-Scoring types live in `backend/app/scoring.py`. Each one is a function that takes a game's results and returns the winning player ids. To add "single winner" for Risk, write that function, register it in `SCORING_TYPES`, and it shows up in Admin automatically. Then give it a step 3 in the log-game flow: `frontend/src/log/` has one results step per scoring type, registered in `resultSteps.ts` (Skull King's is `ScoresStep.tsx`). See issue #11 for planned types.
+Scoring types live in `backend/app/scoring.py`. Each one is a `ScoringType` entry whose `decide_winners` function takes a game's results and returns the winning player ids. To add "single winner" for Risk, write that function, register it in `SCORING_TYPES`, and it shows up in Admin automatically. Then give it a step 3 in the log-game flow: `frontend/src/log/` has one results step per scoring type, registered in `resultSteps.ts` (Skull King's is `ScoresStep.tsx`); a type without one shows a "not supported yet" message instead of collecting the wrong results. See issue #11 for planned types.

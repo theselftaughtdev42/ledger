@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, Game, NewPlay, Play } from "../api";
 import { formatDate, today } from "../dates";
@@ -29,7 +29,10 @@ function byRecentPlay(games: Game[], plays: Play[] | null): Game[] {
 /**
  * Logging a game, one step at a time: game and date, who played, then results
  * (which depend on the game's scoring type), ending on the winner.
- * The step is in the URL so the phone's back button goes back a step.
+ * The step is in the URL so the phone's back button goes back a step. The flow
+ * always starts at step 1 and only moves one step forward at a time, so the
+ * browser history position always equals the step: going back to step N is
+ * navigate(N - current), which keeps the back button honest.
  */
 export default function LogFlow() {
   const isAdmin = useMe().is_admin;
@@ -39,20 +42,25 @@ export default function LogFlow() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const step: Step = STEPS.find((s) => s === params.get("step")) ?? "game";
+  const current = STEPS.indexOf(step);
 
   const [gameId, setGameId] = useState<number | null>(null);
-  const [playedOn, setPlayedOn] = useState(today());
+  const [playedOn, setPlayedOn] = useState(today);
   const [away, setAway] = useState<Set<number>>(new Set());
+  const [draft, setDraft] = useState<Record<number, string>>({});
   const [saved, setSaved] = useState<Play | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
 
-  const go = (s: Step, replace = false) => setParams(s === "game" ? {} : { step: s }, { replace });
+  const forward = (s: Step) => setParams({ step: s });
+  const backTo = (s: Step) => navigate(STEPS.indexOf(s) - current);
 
   function reset() {
     setGameId(null);
     setPlayedOn(today());
     setAway(new Set());
+    setDraft({});
     setSaved(null);
     setError(null);
   }
@@ -60,12 +68,18 @@ export default function LogFlow() {
   // Leaving the winner screen by going back starts a fresh log, so a game can't be saved twice.
   useEffect(() => {
     if (saved) reset();
+    setError(null);
   }, [step]);
 
   // A reload or link straight into a later step has nothing to work with: start at the beginning.
   useEffect(() => {
-    if (step !== "game" && gameId === null && !saved) go("game", true);
-  }, [step, gameId, saved]);
+    if (step !== "game" && (gameId === null || !playedOn) && !saved) setParams({}, { replace: true });
+  }, [step, gameId, playedOn, saved]);
+
+  // Tell keyboard and screen reader users where they are after each step.
+  useEffect(() => {
+    heading.current?.focus();
+  }, [step, saved]);
 
   const orderedGames = useMemo(() => byRecentPlay(games.data ?? [], plays.data), [games.data, plays.data]);
   const loadError = players.error || games.error;
@@ -97,9 +111,11 @@ export default function LogFlow() {
       <WinnerScreen
         play={saved}
         players={allPlayers}
+        headingRef={heading}
         onLogAnother={() => {
-          reset();
-          go("game", true);
+          plays.reload(); // so the game just played moves to the front
+          if (current > 0) navigate(-current); // back to step 1; the step change resets the form
+          else reset();
         }}
       />
     );
@@ -107,11 +123,12 @@ export default function LogFlow() {
 
   const game = games.data.find((g) => g.id === gameId);
   const results = resultStepFor(game?.scoring_type);
+  const resultsLabel = results?.label ?? "Results";
   const playing = allPlayers.filter((p) => !away.has(p.id));
-  const labels: Record<Step, string> = { game: "Game", players: "Players", results: results.label };
-  const current = STEPS.indexOf(step);
+  const labels: Record<Step, string> = { game: "Game", players: "Players", results: resultsLabel };
 
   async function save(rows: NewPlay["results"]) {
+    if (saving) return;
     setSaving(true);
     setError(null);
     try {
@@ -133,14 +150,14 @@ export default function LogFlow() {
                 <div className="field-label muted">Game</div>
                 <div className="recap-value">{game.name}</div>
               </div>
-              <button className="link" onClick={() => go("game")}>Change</button>
+              <button className="link" onClick={() => backTo("game")}>Change</button>
             </div>
             <div className="recap-row">
               <div>
                 <div className="field-label muted">When</div>
                 <div className="recap-value">{formatDate(playedOn)}</div>
               </div>
-              <button className="link" onClick={() => go("game")}>Change</button>
+              <button className="link" onClick={() => backTo("game")}>Change</button>
             </div>
             {step === "results" && (
               <div className="recap-row">
@@ -151,7 +168,7 @@ export default function LogFlow() {
                     {away.size > 0 && ` (${allPlayers.filter((p) => away.has(p.id)).map((p) => p.name).join(", ")} away)`}
                   </div>
                 </div>
-                <button className="link" onClick={() => go("players")}>Change</button>
+                <button className="link" onClick={() => backTo("players")}>Change</button>
               </div>
             )}
           </aside>
@@ -171,13 +188,18 @@ export default function LogFlow() {
             <ol className="stepper" aria-label="Steps">
               {STEPS.map((s, i) => (
                 <li key={s} className={i < current ? "done" : i === current ? "current" : ""} aria-current={i === current ? "step" : undefined}>
-                  <span className="step-num">{i + 1}</span>
-                  <span className="step-label">{labels[s]}</span>
+                  <span className="step-num" aria-hidden="true">{i + 1}</span>
+                  <span className="step-label">
+                    {labels[s]}
+                    {i < current && <span className="visually-hidden"> (done)</span>}
+                  </span>
                 </li>
               ))}
             </ol>
           </div>
-          <h1 className="log-title">{step === "results" ? `Final ${results.label.toLowerCase()}` : TITLES[step]}</h1>
+          <h1 className="log-title" ref={heading} tabIndex={-1}>
+            {step === "results" ? `Final ${resultsLabel.toLowerCase()}` : TITLES[step]}
+          </h1>
           {step !== "game" && game && (
             <p className="muted only-phone log-sub">
               {game.name} · {formatDate(playedOn)}
@@ -191,7 +213,7 @@ export default function LogFlow() {
               playedOn={playedOn}
               onGame={setGameId}
               onDate={setPlayedOn}
-              onNext={() => go("players")}
+              onNext={() => forward("players")}
             />
           )}
           {step === "players" && (
@@ -206,13 +228,29 @@ export default function LogFlow() {
                   return next;
                 })
               }
-              nextLabel={results.label}
-              onNext={() => go("results")}
+              nextLabel={resultsLabel}
+              onNext={() => forward("results")}
             />
           )}
-          {step === "results" && (
-            <results.Component players={playing} allPlayers={allPlayers} saving={saving} error={error} onSave={save} />
-          )}
+          {step === "results" &&
+            (results ? (
+              <results.Component
+                players={playing}
+                allPlayers={allPlayers}
+                draft={draft}
+                onDraft={setDraft}
+                saving={saving}
+                error={error}
+                onSave={save}
+              />
+            ) : (
+              <div className="empty log-step">
+                <p>
+                  Ledger can't log {game?.name ?? "this game"} yet: its scoring type isn't supported in this
+                  screen. An admin can change the game's scoring type in Admin.
+                </p>
+              </div>
+            ))}
         </section>
       </div>
     </div>

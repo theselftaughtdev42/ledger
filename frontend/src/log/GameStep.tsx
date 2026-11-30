@@ -18,6 +18,10 @@ export default function GameStep({
 }) {
   return (
     <div className="log-step">
+      <label className="field">
+        <span>When</span>
+        <input type="date" value={playedOn} required onChange={(e) => onDate(e.target.value)} />
+      </label>
       <div className="tile-grid" role="group" aria-label="Game">
         {games.map((g) => (
           <button
@@ -31,10 +35,6 @@ export default function GameStep({
           </button>
         ))}
       </div>
-      <label className="field">
-        <span>When</span>
-        <input type="date" value={playedOn} required onChange={(e) => onDate(e.target.value)} />
-      </label>
       <div className="log-actions">
         <button className="btn btn-primary btn-block" disabled={gameId === null || !playedOn} onClick={onNext}>
           Next: who played

@@ -146,6 +146,10 @@ def test_play_validation(client):
         {"player_id": a, "score": 1}, {"player_id": b, "score": 2}]})
     assert no_game.status_code == 404
 
+    huge = client.post("/api/plays", json={**base, "results": [
+        {"player_id": a, "score": 10**20}, {"player_id": b, "score": 2}]})
+    assert huge.status_code == 422
+
 
 def test_cannot_delete_player_or_game_with_history(client):
     a, b = add_players(client, "A", "B")

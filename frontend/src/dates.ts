@@ -7,6 +7,7 @@ export function today(): string {
 
 /** "Sun 30 Nov" from YYYY-MM-DD. */
 export function formatDate(iso: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
   const [y, m, d] = iso.split("-").map(Number);
   return new Date(y, m - 1, d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 }

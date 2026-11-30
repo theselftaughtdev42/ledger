@@ -45,7 +45,7 @@ serve: build ## Build, then serve everything from FastAPI
 
 migration: ## Make a migration from model changes: make migration m="add winner flag"
 	@test -n "$(m)" || (echo 'Say what changed: make migration m="..."' && exit 1)
-	cd backend && uv run --locked python -c 'import sys; from alembic import command; from app.db import alembic_config, make_engine, migrate; e = make_engine("sqlite:///./ledger.db"); migrate(e); c = e.connect(); command.revision(alembic_config(c), message=sys.argv[1], autogenerate=True)' "$(m)"
+	cd backend && uv run --locked python -c 'import sys; from app.db import new_migration; new_migration(sys.argv[1])' "$(m)"
 
 docker-build: ## Build the Docker image
 	docker build -t $(IMAGE) .

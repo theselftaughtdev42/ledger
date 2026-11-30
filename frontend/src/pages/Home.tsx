@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import PlayCard from "../components/PlayCard";
@@ -8,9 +9,16 @@ export default function Home() {
   const players = useData(api.players);
   const error = plays.error || players.error;
 
+  const [removeError, setRemoveError] = useState<string | null>(null);
+
   async function remove(id: number) {
-    await api.deletePlay(id);
-    plays.reload();
+    setRemoveError(null);
+    try {
+      await api.deletePlay(id);
+      plays.reload();
+    } catch (e) {
+      setRemoveError((e as Error).message);
+    }
   }
 
   return (
@@ -21,7 +29,7 @@ export default function Home() {
           + Log a game
         </Link>
       </div>
-      {error && <p className="error">{error}</p>}
+      {(error || removeError) && <p className="error">{error || removeError}</p>}
       {plays.data && players.data && (
         plays.data.length ? (
           <div className="cards">

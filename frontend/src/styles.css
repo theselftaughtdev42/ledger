@@ -67,7 +67,6 @@ button, input, select { font: inherit; color: inherit; }
 .muted { color: var(--muted); }
 .small { font-size: 13px; }
 .grow { flex: 1; min-width: 0; }
-.spacer { width: 60px; }
 .stack-4 { display: flex; flex-direction: column; gap: 4px; }
 .stack-8 { display: flex; flex-direction: column; gap: 8px; }
 .stack-12 { display: flex; flex-direction: column; gap: 12px; }
@@ -143,7 +142,7 @@ button, input, select { font: inherit; color: inherit; }
 .stepper li.done, .stepper li.current { color: var(--ink); }
 .stepper li.done .step-num { background: var(--ink); border-color: var(--ink); color: #fff; }
 .stepper li.current .step-num { background: var(--primary); border-color: var(--ink); }
-.stepper li:not(.current) .step-label { display: none; }
+.stepper li:not(.current) .step-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .log-body { display: flex; gap: 28px; align-items: flex-start; justify-content: center; }
 .log-main { flex: 1; min-width: 0; max-width: 520px; }
 .log-title { font-family: var(--font-display); font-weight: 700; font-size: 28px; margin: 16px 0 4px; }
@@ -166,6 +165,14 @@ button, input, select { font: inherit; color: inherit; }
 }
 .recap-value { font-weight: 800; }
 .score-input.big { width: 110px; min-height: 48px; font-size: 20px; }
+.sign-toggle {
+  min-width: 44px; min-height: 44px; border: 0; border-radius: 10px; background: transparent;
+  font-weight: 800; font-size: 20px; color: var(--muted); cursor: pointer;
+}
+.log-title:focus, .winner-title:focus { outline: none; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Phone: keep focused fields clear of the sticky button bar. */
+html { scroll-padding-bottom: 110px; }
 
 /* ---- Winner ---- */
 .winner-screen {
@@ -242,7 +249,8 @@ fieldset { border: 0; margin: 0; padding: 0; }
   .only-desktop { display: flex; }
   .sheet-backdrop { align-items: center; }
   .home { padding-bottom: 0; }
-  .stepper li .step-label { display: inline; }
+  .stepper li .step-label { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+  html { scroll-padding-bottom: 0; }
   .stepper li + li::before { width: 48px; }
   .log-main { background: var(--surface); border: var(--border); border-radius: 18px; box-shadow: 5px 5px 0 var(--ink); padding: 24px; }
   .log-actions { position: static; padding-bottom: 0; background: none; }

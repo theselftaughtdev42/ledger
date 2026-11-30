@@ -11,6 +11,9 @@ export type ResultStepProps = {
   players: Player[];
   /** Everyone, so player colours match the rest of the app. */
   allPlayers: Player[];
+  /** What's been typed so far, kept by the flow so going Back doesn't lose it. */
+  draft: Record<number, string>;
+  onDraft: (draft: Record<number, string>) => void;
   saving: boolean;
   error: string | null;
   onSave: (results: NewPlay["results"]) => void;
@@ -26,6 +29,7 @@ const RESULT_STEPS: Record<string, ResultStep> = {
   highest_score: { label: "Scores", Component: ScoresStep },
 };
 
-export function resultStepFor(scoringType: string | undefined): ResultStep {
-  return RESULT_STEPS[scoringType ?? ""] ?? RESULT_STEPS.highest_score;
+/** The results step for a scoring type, or undefined if this screen can't log it yet. */
+export function resultStepFor(scoringType: string | undefined): ResultStep | undefined {
+  return scoringType === undefined ? undefined : RESULT_STEPS[scoringType];
 }

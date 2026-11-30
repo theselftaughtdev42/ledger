@@ -1,3 +1,4 @@
+import type { RefObject } from "react";
 import { Link } from "react-router-dom";
 import type { Play, Player } from "../api";
 import { colorFor } from "../colors";
@@ -8,27 +9,30 @@ const fmt = (n: number) => (n < 0 ? `−${Math.abs(n)}` : String(n));
 export default function WinnerScreen({
   play,
   players,
+  headingRef,
   onLogAnother,
 }: {
   play: Play;
   players: Player[];
+  headingRef: RefObject<HTMLHeadingElement>;
   onLogAnother: () => void;
 }) {
   const winners = play.results.filter((r) => r.is_winner);
   const rest = play.results.filter((r) => !r.is_winner);
   const names = winners.map((w) => w.player_name).join(" & ");
+  const trophy = winners[0] ? colorFor(winners[0].player_id, players) : "#ffffff";
 
   return (
-    <section className="winner-screen" aria-live="polite">
+    <section className="winner-screen">
       <p className="winner-meta">
         {play.game_name} · {formatDate(play.played_on)}
       </p>
-      <div className="trophy" style={{ background: colorFor(winners[0]?.player_id ?? 0, players) }}>
+      <div className="trophy" style={{ background: trophy.toUpperCase() === "#FFE27A" ? "#ffffff" : trophy }}>
         <svg aria-hidden="true" width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round">
           <path d="M3 18h18M4 18l-1-10 5 4 4-7 4 7 5-4-1 10" />
         </svg>
       </div>
-      <h1 className="winner-title">{winners.length > 1 ? `${names} share the win!` : `${names} wins!`}</h1>
+      <h1 className="winner-title" ref={headingRef} tabIndex={-1}>{winners.length > 1 ? `${names} share the win!` : `${names} wins!`}</h1>
       {winners[0] && <p className="winner-score">{fmt(winners[0].score)} points</p>}
       {rest.length > 0 && (
         <ol className="scores ranking">
