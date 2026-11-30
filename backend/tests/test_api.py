@@ -253,3 +253,16 @@ def test_admin_changes_a_player_colour(client):
 
     for bad in ["#123456", "red", "", "#FF8A5"]:
         assert client.patch(f"/api/players/{b}", json={"color": bad}).status_code == 422
+
+
+def test_colour_clash_at_commit_says_so(client, monkeypatch):
+    # Two admins adding players at once can both pick the same free colour.
+    import app.main
+
+    add_players(client, "Al")
+    monkeypatch.setattr(app.main, "first_free", lambda taken: "#FF8A5B")
+    r = client.post("/api/players", json={"name": "Bo"})
+    assert r.status_code == 409
+    assert r.json()["detail"] == "Someone just took that colour. Try again."
+    monkeypatch.undo()
+    assert client.post("/api/players", json={"name": "Al"}).json()["detail"] == "A player with that name already exists"

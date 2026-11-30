@@ -51,8 +51,10 @@ def _get_or_404(db: Session, model, obj_id: int, label: str):
 def _commit_unique(db: Session, label: str) -> None:
     try:
         db.commit()
-    except IntegrityError:
+    except IntegrityError as e:
         db.rollback()
+        if "players.color" in str(e.orig):
+            raise HTTPException(409, "Someone just took that colour. Try again.")
         raise HTTPException(409, f"A {label} with that name already exists")
 
 

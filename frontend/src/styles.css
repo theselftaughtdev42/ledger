@@ -262,6 +262,7 @@ fieldset { border: 0; margin: 0; padding: 0; }
 
 /* ---- Player colour sheet ---- */
 .swatch-button { padding: 0; border: 0; background: none; cursor: pointer; border-radius: 50%; display: inline-flex; }
+.swatch-button:disabled { cursor: default; }
 .swatch-button:hover .dot, .swatch-button:focus-visible .dot { box-shadow: 2px 2px 0 var(--ink); }
 .swatch-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 8px; margin-top: 10px; }
 @media (min-width: 900px) { .swatch-grid { grid-template-columns: repeat(6, 1fr); } }
@@ -271,9 +272,10 @@ fieldset { border: 0; margin: 0; padding: 0; }
   width: 48px; height: 48px; border-radius: 50%; border: var(--border); display: grid; place-items: center; color: var(--ink);
 }
 .swatch.selected .swatch-chip { border-width: 3px; box-shadow: var(--shadow); }
-.swatch input:focus-visible + .swatch-chip { outline: 3px solid var(--primary); outline-offset: 3px; }
+.swatch input:focus-visible + .swatch-chip { outline: 3px solid var(--link); outline-offset: 3px; }
 .swatch-name { font-size: 12px; font-weight: 800; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .swatch.taken { cursor: not-allowed; }
 .swatch.taken .swatch-chip { opacity: 0.35; border-style: dashed; }
 .swatch.taken .swatch-name { color: var(--muted); font-weight: 700; }
 .swatch-preview { display: grid; place-items: center; cursor: default; }
+.sheet { max-height: 100dvh; overflow-y: auto; }
