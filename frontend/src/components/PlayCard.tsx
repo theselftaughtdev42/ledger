@@ -1,11 +1,7 @@
 import { useState } from "react";
 import { Play, Player } from "../api";
 import { colorFor } from "../colors";
-
-function formatDate(iso: string): string {
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
-}
+import { formatDate } from "../dates";
 
 export default function PlayCard({
   play,
@@ -26,13 +22,15 @@ export default function PlayCard({
         <span className="tag">{play.game_name}</span>
         <span className="muted small">{formatDate(play.played_on)}</span>
       </div>
-      <h2 className="card-title">{winners.length > 1 ? `${winners.join(" & ")} tie!` : `${winners[0]} wins!`}</h2>
+      <h2 className="card-title">{winners.length > 1 ? `${winners.join(" & ")} ${play.results.some((r) => r.score !== null) ? "tie!" : "share the win!"}` : `${winners[0]} wins!`}</h2>
       <ol className="scores">
         {play.results.map((r) => (
           <li key={r.player_id} className={r.is_winner ? "win" : ""}>
             <span className="dot" style={{ background: colorFor(r.player_id, players) }} />
             <span className="grow">{r.player_name}</span>
-            <span className={r.score < 0 ? "neg" : ""}>{r.score < 0 ? `−${Math.abs(r.score)}` : r.score}</span>
+            {r.score !== null && (
+              <span className={r.score < 0 ? "neg" : ""}>{r.score < 0 ? `−${Math.abs(r.score)}` : r.score}</span>
+            )}
           </li>
         ))}
       </ol>
