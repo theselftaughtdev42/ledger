@@ -1,6 +1,8 @@
 import type { ComponentType } from "react";
 import type { NewPlay, Player } from "../api";
+import { createElement } from "react";
 import ScoresStep from "./ScoresStep";
+import WinnersStep from "./WinnersStep";
 
 /**
  * Step 3 of logging a game depends on how the game is scored. Each scoring
@@ -22,11 +24,15 @@ export type ResultStepProps = {
 export type ResultStep = {
   /** Shown in the stepper, e.g. "Scores". */
   label: string;
+  /** The step's heading, e.g. "Final scores". */
+  title: string;
   Component: ComponentType<ResultStepProps>;
 };
 
 const RESULT_STEPS: Record<string, ResultStep> = {
-  highest_score: { label: "Scores", Component: ScoresStep },
+  highest_score: { label: "Scores", title: "Final scores", Component: ScoresStep },
+  lowest_score: { label: "Scores", title: "Final scores", Component: (props) => createElement(ScoresStep, { ...props, lowestWins: true }) },
+  pick_winner: { label: "Winner", title: "Who won?", Component: WinnersStep },
 };
 
 /** The results step for a scoring type, or undefined if this screen can't log it yet. */

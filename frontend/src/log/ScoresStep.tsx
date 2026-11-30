@@ -5,15 +5,24 @@ import type { ResultStepProps } from "./resultSteps";
 // Matches the server's limit (backend/app/schemas.py MAX_SCORE).
 const MAX_SCORE = 1_000_000_000;
 
-/** "Highest score wins": a final score for everyone who played. */
-export default function ScoresStep({ players, allPlayers, draft, onDraft, saving, error, onSave }: ResultStepProps) {
+/** "Highest score wins" / "Lowest score wins": a final score for everyone who played. */
+export default function ScoresStep({
+  players,
+  allPlayers,
+  draft,
+  onDraft,
+  saving,
+  error,
+  onSave,
+  lowestWins = false,
+}: ResultStepProps & { lowestWins?: boolean }) {
   const [problem, setProblem] = useState<string | null>(null);
 
   const entered = players
     .map((p) => ({ p, raw: (draft[p.id] ?? "").trim() }))
     .filter(({ raw }) => /^-?\d+$/.test(raw) && Math.abs(Number(raw)) <= MAX_SCORE)
     .map(({ p, raw }) => ({ p, n: Number(raw) }));
-  const best = entered.length ? Math.max(...entered.map((e) => e.n)) : null;
+  const best = entered.length ? (lowestWins ? Math.min : Math.max)(...entered.map((e) => e.n)) : null;
   const leaders = entered.filter((e) => e.n === best);
 
   const set = (id: number, value: string) => onDraft({ ...draft, [id]: value });
@@ -55,7 +64,7 @@ export default function ScoresStep({ players, allPlayers, draft, onDraft, saving
           </div>
         ))}
       </div>
-      <p className="muted small">Highest score wins. Ties share the win.</p>
+      <p className="muted small">{lowestWins ? "Lowest" : "Highest"} score wins. Ties share the win.</p>
       <div className="winner-box">
         <span>{leaders.length > 1 ? "Tie" : "Winning"}</span>
         <span>{leaders.length ? `${leaders.map((l) => l.p.name).join(" & ")} · ${best}` : "Enter scores"}</span>

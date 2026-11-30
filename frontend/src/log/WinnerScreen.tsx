@@ -5,6 +5,7 @@ import { colorFor } from "../colors";
 import { formatDate } from "../dates";
 
 const fmt = (n: number) => (n < 0 ? `−${Math.abs(n)}` : String(n));
+const isNeg = (n: number | null) => n !== null && n < 0;
 
 export default function WinnerScreen({
   play,
@@ -33,16 +34,17 @@ export default function WinnerScreen({
         </svg>
       </div>
       <h1 className="winner-title" ref={headingRef} tabIndex={-1}>{winners.length > 1 ? `${names} share the win!` : `${names} wins!`}</h1>
-      {winners[0] && <p className="winner-score">{fmt(winners[0].score)} points</p>}
+      {winners[0] && winners[0].score !== null && <p className="winner-score">{fmt(winners[0].score)} points</p>}
       {rest.length > 0 && (
         <ol className="scores ranking">
           {rest.map((r) => (
             <li key={r.player_id}>
               <span className="dot" style={{ background: colorFor(r.player_id, players) }} />
               <span className="grow">
-                {r.rank}. {r.player_name}
+                {r.rank !== null && `${r.rank}. `}
+                {r.player_name}
               </span>
-              <span className={r.score < 0 ? "neg" : ""}>{fmt(r.score)}</span>
+              {r.score !== null && <span className={isNeg(r.score) ? "neg" : ""}>{fmt(r.score)}</span>}
             </li>
           ))}
         </ol>

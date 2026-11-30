@@ -198,7 +198,7 @@ export default function LogFlow() {
             </ol>
           </div>
           <h1 className="log-title" ref={heading} tabIndex={-1}>
-            {step === "results" ? `Final ${resultsLabel.toLowerCase()}` : TITLES[step]}
+            {step === "results" ? results?.title ?? "Results" : TITLES[step]}
           </h1>
           {step !== "game" && game && (
             <p className="muted only-phone log-sub">
