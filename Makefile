@@ -41,7 +41,7 @@ build: $(NODE_STAMP) ## Build the frontend into backend/static
 	cd frontend && npm run build
 
 serve: build ## Build, then serve everything from FastAPI
-	cd backend && $(DEV_LOGIN) uv run --locked uvicorn app.main:app --port $(PORT)
+	cd backend && uv run --locked uvicorn app.main:app --port $(PORT)
 
 docker-build: ## Build the Docker image
 	docker build -t $(IMAGE) .

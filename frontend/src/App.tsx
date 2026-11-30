@@ -10,18 +10,26 @@ import LogGamePage from "./pages/LogGamePage";
 export default function App() {
   // undefined while we ask the server who is signed in; null means nobody.
   const [me, setMe] = useState<Me | null | undefined>(undefined);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     setSignedOutHandler(() => setMe(null));
-    api.me().then(setMe, () => setMe(null));
+    api.me().then(setMe, (e) => {
+      // 401 already showed the landing page; anything else is the server being unwell.
+      if (e.status !== 401) setError("Ledger can't reach its server right now. Try again in a moment.");
+    });
   }, []);
 
   async function logOut() {
-    await api.logout().catch(() => {});
-    setMe(null);
+    try {
+      await api.logout();
+      setMe(null);
+    } catch {
+      setError("Couldn't log out. Try again.");
+    }
   }
 
-  if (me === undefined) return null;
+  if (me === undefined) return error ? <p className="error landing">{error}</p> : null;
   if (me === null) return <Landing />;
 
   return (
@@ -49,7 +57,8 @@ export default function App() {
             </button>
           </div>
         </header>
-        <main className="content">
+        {error && <p className="error">{error}</p>}
+      <main className="content">
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/log" element={<LogGamePage />} />

@@ -5,6 +5,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from authlib.integrations.starlette_client import OAuthError
+
 from app import auth
 from app import db as db_module
 from app.db import Base, make_engine
@@ -39,6 +41,7 @@ def client():
         "issuer": "https://auth.example.com/application/o/ledger/",
         "authorization_endpoint": "https://auth.example.com/application/o/authorize/",
         "token_endpoint": "https://auth.example.com/application/o/token/",
+        "id_token_signing_alg_values_supported": ["RS256", "HS256", "none"],
     }
     app.dependency_overrides[db_module.get_session] = override
     with TestClient(app) as c:
@@ -48,7 +51,7 @@ def client():
 
 
 def sign_in(client, monkeypatch, **claims):
-    async def fake_token(_request):
+    async def fake_token(_request, **_kwargs):
         return {"userinfo": {"sub": "abc", **claims}}
 
     monkeypatch.setattr(app.state.auth.oauth.oidc, "authorize_access_token", fake_token)
@@ -117,8 +120,8 @@ def test_logout_ends_the_session(client, monkeypatch):
 
 
 def test_failed_sign_in_goes_back_to_landing(client, monkeypatch):
-    async def boom(_request):
-        raise auth.OAuthError(error="access_denied")
+    async def boom(_request, **_kwargs):
+        raise OAuthError(error="access_denied")
 
     monkeypatch.setattr(app.state.auth.oauth.oidc, "authorize_access_token", boom)
     r = client.get("/api/auth/callback?error=access_denied", follow_redirects=False)
@@ -146,7 +149,8 @@ def test_no_oidc_means_nobody_signs_in():
     app.state.auth, original = s, app.state.auth
     try:
         with TestClient(app) as c:
-            assert c.get("/api/auth/login", follow_redirects=False).status_code == 503
+            r = c.get("/api/auth/login", follow_redirects=False)
+            assert r.headers["location"] == "/?signin=unavailable"
             assert c.get("/api/me").status_code == 401
     finally:
         app.state.auth = original
@@ -160,3 +164,74 @@ def test_dev_login():
             assert c.get("/api/me").json() == {"username": "dev", "is_admin": True}
     finally:
         app.state.auth = original
+
+
+def test_only_asymmetric_id_token_algorithms(client):
+    client.get("/api/auth/login", follow_redirects=False)
+    assert app.state.auth.oauth.oidc.server_metadata["id_token_signing_alg_values_supported"] == ["RS256"]
+
+
+def test_userinfo_only_adds_groups_for_the_same_person(client, monkeypatch):
+    async def fake_token(_request, **_kwargs):
+        return {"userinfo": {"sub": "abc", "preferred_username": "sam"}}
+
+    async def other_person(**_kwargs):
+        return {"sub": "someone-else", "preferred_username": "tdawg", "groups": ["ledger-admins"]}
+
+    monkeypatch.setattr(app.state.auth.oauth.oidc, "authorize_access_token", fake_token)
+    monkeypatch.setattr(app.state.auth.oauth.oidc, "userinfo", other_person)
+    client.get("/api/auth/callback?code=c&state=s", follow_redirects=False)
+    assert client.get("/api/me").json() == {"username": "sam", "is_admin": False}
+
+    async def same_person(**_kwargs):
+        return {"sub": "abc", "preferred_username": "tdawg", "groups": ["ledger-admins"]}
+
+    monkeypatch.setattr(app.state.auth.oauth.oidc, "userinfo", same_person)
+    client.get("/api/auth/callback?code=c&state=s", follow_redirects=False)
+    assert client.get("/api/me").json() == {"username": "sam", "is_admin": True}
+
+
+@pytest.mark.parametrize("groups", ["ledger-admins", {"ledger-admins": 1}, None, 5])
+def test_groups_must_be_a_list(client, monkeypatch, groups):
+    app.state.auth = auth.load_settings({**OIDC_ENV, "LEDGER_ADMIN_GROUPS": "ledger-admins,l"})
+    app.state.auth.oauth.oidc.server_metadata = {"_loaded_at": 1, "issuer": OIDC_ENV["LEDGER_OIDC_ISSUER"]}
+    sign_in(client, monkeypatch, preferred_username="sam", groups=groups)
+    assert client.get("/api/me").json()["is_admin"] is False
+
+
+def test_sign_in_needs_a_username(client, monkeypatch):
+    async def fake_token(_request, **_kwargs):
+        return {"userinfo": {"sub": "tdawg"}}
+
+    monkeypatch.setattr(app.state.auth.oauth.oidc, "authorize_access_token", fake_token)
+    r = client.get("/api/auth/callback?code=c&state=s", follow_redirects=False)
+    assert r.headers["location"] == "/?signin=failed"
+    assert client.get("/api/me").status_code == 401
+
+
+def test_any_validation_error_goes_back_to_landing(client, monkeypatch):
+    async def expired(_request, **_kwargs):
+        raise ValueError("token expired")
+
+    monkeypatch.setattr(app.state.auth.oauth.oidc, "authorize_access_token", expired)
+    r = client.get("/api/auth/callback?code=c&state=s", follow_redirects=False)
+    assert r.headers["location"] == "/?signin=failed"
+
+
+def test_discovery_must_match_the_configured_issuer(client):
+    app.state.auth.oauth.oidc.server_metadata["issuer"] = "https://attacker.example/"
+    r = client.get("/api/auth/login", follow_redirects=False)
+    assert r.headers["location"] == "/?signin=failed"
+
+
+def test_api_docs_are_not_public(client):
+    for path in ["/docs", "/redoc", "/openapi.json"]:
+        assert "openapi" not in client.get(path).text.lower(), path
+
+
+def test_session_cookie_settings():
+    mw = next(m for m in app.user_middleware if m.cls.__name__ == "SessionMiddleware")
+    assert mw.kwargs["max_age"] == auth.SESSION_MAX_AGE
+    assert mw.kwargs["same_site"] == "lax"
+    assert auth.load_settings(OIDC_ENV).secure_cookies  # an https base URL turns on Secure
+    assert not auth.load_settings({**OIDC_ENV, "LEDGER_BASE_URL": "http://localhost:5173"}).secure_cookies

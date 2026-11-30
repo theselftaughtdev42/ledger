@@ -21,13 +21,14 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="Ledger", lifespan=lifespan)
+# No public API docs: they would be the only thing visible without signing in.
+app = FastAPI(title="Ledger", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.state.auth = auth.load_settings()
 app.add_middleware(
     SessionMiddleware,
     secret_key=app.state.auth.session_secret,
     session_cookie="ledger_session",
-    max_age=30 * 24 * 3600,
+    max_age=auth.SESSION_MAX_AGE,
     same_site="lax",
     https_only=app.state.auth.secure_cookies,
 )

@@ -47,7 +47,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     } catch {
       /* keep the generic message */
     }
-    throw new Error(message);
+    throw Object.assign(new Error(message), { status: res.status });
   }
   return res.status === 204 ? (undefined as T) : res.json();
 }

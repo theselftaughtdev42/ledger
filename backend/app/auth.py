@@ -14,12 +14,15 @@ from dataclasses import dataclass
 from functools import cached_property
 from typing import Annotated
 
-from authlib.integrations.starlette_client import OAuth, OAuthError
+from authlib.integrations.starlette_client import OAuth
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 
 log = logging.getLogger("ledger.auth")
+
+# Sign in again after a week, which also picks up group changes at the provider.
+SESSION_MAX_AGE = 7 * 24 * 3600
 
 
 def _csv(value: str | None) -> frozenset[str]:
@@ -155,14 +158,42 @@ def require_admin(user: CurrentUser) -> User:
 router = APIRouter(prefix="/api/auth")
 
 
+# Only asymmetric algorithms, whatever discovery advertises (never "none" or HS*).
+ID_TOKEN_ALGS = ["RS256", "RS384", "RS512", "ES256", "ES384", "ES512", "PS256", "PS384", "PS512", "EdDSA"]
+
+
+class SignInError(Exception):
+    pass
+
+
+async def _metadata(settings: AuthSettings) -> dict:
+    """Load discovery once, check it belongs to the configured issuer, and pin algorithms."""
+    metadata = await settings.oauth.oidc.load_server_metadata()
+    if (metadata.get("issuer") or "").rstrip("/") != settings.issuer:
+        raise SignInError(f"discovery issuer {metadata.get('issuer')!r} is not {settings.issuer!r}")
+    offered = metadata.get("id_token_signing_alg_values_supported") or ["RS256"]
+    metadata["id_token_signing_alg_values_supported"] = [a for a in offered if a in ID_TOKEN_ALGS]
+    return metadata
+
+
+def _failed(reason: object) -> RedirectResponse:
+    log.warning("Sign-in failed: %s", reason)
+    return RedirectResponse("/?signin=failed")
+
+
 @router.get("/login", include_in_schema=False)
 async def login(request: Request):
     settings = _settings(request)
     if settings.dev_login_as:
         return RedirectResponse("/")
     if not settings.oidc_enabled:
-        raise HTTPException(503, "Sign-in isn't set up on this server")
-    return await settings.oauth.oidc.authorize_redirect(request, settings.redirect_uri)
+        log.warning("Sign-in attempted but LEDGER_OIDC_ISSUER is not set")
+        return RedirectResponse("/?signin=unavailable")
+    try:
+        await _metadata(settings)
+        return await settings.oauth.oidc.authorize_redirect(request, settings.redirect_uri)
+    except Exception as e:  # noqa: BLE001 - provider down or misconfigured
+        return _failed(e)
 
 
 @router.get("/callback", include_in_schema=False)
@@ -171,28 +202,43 @@ async def callback(request: Request):
     if not settings.oidc_enabled:
         raise HTTPException(503, "Sign-in isn't set up on this server")
     try:
-        token = await settings.oauth.oidc.authorize_access_token(request)
-    except OAuthError as e:
-        log.warning("Sign-in failed: %s", e)
-        return RedirectResponse("/?signin=failed")
+        metadata = await _metadata(settings)
+        token = await settings.oauth.oidc.authorize_access_token(
+            request,
+            claims_options={
+                "iss": {"essential": True, "value": metadata["issuer"]},
+                "aud": {"essential": True, "value": settings.client_id},
+                "sub": {"essential": True},
+            },
+        )
+        claims = token.get("userinfo")
+        if not claims:
+            raise SignInError("no ID token in the token response")
+        claims = dict(claims)
+        # Some providers leave groups out of the ID token. Take only groups from
+        # the userinfo endpoint, and only if it is about the same person.
+        if "groups" not in claims and settings.admin_groups:
+            try:
+                info = await settings.oauth.oidc.userinfo(token=token)
+                if info.get("sub") == claims["sub"]:
+                    claims["groups"] = info.get("groups")
+                else:
+                    log.warning("Ignoring userinfo for a different subject")
+            except Exception as e:  # noqa: BLE001 - groups are optional
+                log.info("Could not fetch userinfo: %s", e)
+    except Exception as e:  # noqa: BLE001 - state, token or validation failure
+        return _failed(e)
 
-    claims = dict(token.get("userinfo") or {})
-    # Some providers leave groups out of the ID token; the userinfo endpoint has them.
-    if "groups" not in claims:
-        try:
-            claims.update(await settings.oauth.oidc.userinfo(token=token))
-        except Exception as e:  # noqa: BLE001 - groups are optional
-            log.info("Could not fetch userinfo: %s", e)
-
-    username = claims.get("preferred_username") or claims.get("sub")
-    if not username:
-        return RedirectResponse("/?signin=failed")
-    groups = claims.get("groups") or []
+    username = claims.get("preferred_username")
+    if not isinstance(username, str) or not username.strip():
+        return _failed("no preferred_username claim")
+    groups = claims.get("groups")
+    groups = [g for g in groups if isinstance(g, str)] if isinstance(groups, list) else []
     request.session.clear()
     request.session["user"] = {
-        "sub": claims.get("sub"),
         "username": username,
-        "groups": [g for g in groups if isinstance(g, str)],
+        # Keep only the groups that matter, so the cookie stays small.
+        "groups": [g for g in groups if g in settings.admin_groups],
     }
     return RedirectResponse("/")
 
