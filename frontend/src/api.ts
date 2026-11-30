@@ -1,3 +1,4 @@
+export type Me = { username: string; is_admin: boolean };
 export type Player = { id: number; name: string };
 export type Game = { id: number; name: string; scoring_type: string };
 export type ScoringType = { key: string; label: string; description: string };
@@ -24,12 +25,19 @@ export type NewPlay = {
   results: { player_id: number; score: number }[];
 };
 
+/** Called when the server says the session has ended, so the app can show the landing page. */
+let onSignedOut = () => {};
+export function setSignedOutHandler(handler: () => void) {
+  onSignedOut = handler;
+}
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await fetch(`/api${path}`, {
     method,
     headers: body === undefined ? undefined : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+  if (res.status === 401) onSignedOut();
   if (!res.ok) {
     let message = `Something went wrong (${res.status})`;
     try {
@@ -39,12 +47,15 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     } catch {
       /* keep the generic message */
     }
-    throw new Error(message);
+    throw Object.assign(new Error(message), { status: res.status });
   }
   return res.status === 204 ? (undefined as T) : res.json();
 }
 
 export const api = {
+  me: () => request<Me>("GET", "/me"),
+  logout: () => request<void>("POST", "/auth/logout"),
+
   players: () => request<Player[]>("GET", "/players"),
   addPlayer: (name: string) => request<Player>("POST", "/players", { name }),
   renamePlayer: (id: number, name: string) => request<Player>("PUT", `/players/${id}`, { name }),

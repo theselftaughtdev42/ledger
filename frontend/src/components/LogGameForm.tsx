@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, Game, Player } from "../api";
 import { colorFor } from "../colors";
+import { useMe } from "../me";
 
 type Row = { playing: boolean; score: string };
 
@@ -20,6 +21,7 @@ export default function LogGameForm({
   games: Game[];
   onSaved: () => void;
 }) {
+  const isAdmin = useMe().is_admin;
   const [gameId, setGameId] = useState<number | null>(games[0]?.id ?? null);
   const [playedOn, setPlayedOn] = useState(today());
   const [rows, setRows] = useState<Record<number, Row>>({});
@@ -50,10 +52,16 @@ export default function LogGameForm({
   if (!games.length || players.length < 2) {
     return (
       <div className="empty">
-        <p>Add at least two players and one game before logging a result.</p>
-        <Link to="/admin" className="btn">
-          Go to Admin
-        </Link>
+        {isAdmin ? (
+          <>
+            <p>Add at least two players and one game before logging a result.</p>
+            <Link to="/admin" className="btn">
+              Go to Admin
+            </Link>
+          </>
+        ) : (
+          <p>An admin needs to add at least two players and one game before you can log a result.</p>
+        )}
       </div>
     );
   }

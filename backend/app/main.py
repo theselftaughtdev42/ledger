@@ -2,18 +2,18 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, Response
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import exists, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from . import models, schemas
+from starlette.middleware.sessions import SessionMiddleware
+
+from . import auth, models, schemas
 from .db import Base, engine, get_session
 from .scoring import SCORING_TYPES
-
-
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -21,9 +21,23 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="Ledger", lifespan=lifespan)
+# No public API docs: they would be the only thing visible without signing in.
+app = FastAPI(title="Ledger", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+app.state.auth = auth.load_settings()
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=app.state.auth.session_secret,
+    session_cookie="ledger_session",
+    max_age=auth.SESSION_MAX_AGE,
+    same_site="lax",
+    https_only=app.state.auth.secure_cookies,
+)
 
 DB = Annotated[Session, Depends(get_session)]
+ADMIN = [Depends(auth.require_admin)]
+
+# Everything under /api needs a signed-in user, except health and sign-in itself.
+api = APIRouter(prefix="/api", dependencies=[Depends(auth.current_user)])
 
 
 def _get_or_404(db: Session, model, obj_id: int, label: str):
@@ -53,7 +67,7 @@ def health(db: DB):
 # ---------- Scoring types ----------
 
 
-@app.get("/api/scoring-types", response_model=list[schemas.ScoringTypeOut])
+@api.get("/scoring-types", response_model=list[schemas.ScoringTypeOut])
 def list_scoring_types():
     return [
         schemas.ScoringTypeOut(key=t.key, label=t.label, description=t.description)
@@ -64,12 +78,12 @@ def list_scoring_types():
 # ---------- Players ----------
 
 
-@app.get("/api/players", response_model=list[schemas.PlayerOut])
+@api.get("/players", response_model=list[schemas.PlayerOut])
 def list_players(db: DB):
     return db.scalars(select(models.Player).order_by(models.Player.name)).all()
 
 
-@app.post("/api/players", response_model=schemas.PlayerOut, status_code=201)
+@api.post("/players", response_model=schemas.PlayerOut, status_code=201, dependencies=ADMIN)
 def create_player(body: schemas.PlayerIn, db: DB):
     player = models.Player(name=body.name)
     db.add(player)
@@ -77,7 +91,7 @@ def create_player(body: schemas.PlayerIn, db: DB):
     return player
 
 
-@app.put("/api/players/{player_id}", response_model=schemas.PlayerOut)
+@api.put("/players/{player_id}", response_model=schemas.PlayerOut, dependencies=ADMIN)
 def update_player(player_id: int, body: schemas.PlayerIn, db: DB):
     player = _get_or_404(db, models.Player, player_id, "Player")
     player.name = body.name
@@ -85,7 +99,7 @@ def update_player(player_id: int, body: schemas.PlayerIn, db: DB):
     return player
 
 
-@app.delete("/api/players/{player_id}", status_code=204)
+@api.delete("/players/{player_id}", status_code=204, dependencies=ADMIN)
 def delete_player(player_id: int, db: DB):
     player = _get_or_404(db, models.Player, player_id, "Player")
     if db.scalar(select(exists().where(models.Result.player_id == player_id))):
@@ -103,12 +117,12 @@ def _check_scoring_type(key: str) -> None:
         raise HTTPException(422, f"Unknown scoring type '{key}'")
 
 
-@app.get("/api/games", response_model=list[schemas.GameOut])
+@api.get("/games", response_model=list[schemas.GameOut])
 def list_games(db: DB):
     return db.scalars(select(models.Game).order_by(models.Game.name)).all()
 
 
-@app.post("/api/games", response_model=schemas.GameOut, status_code=201)
+@api.post("/games", response_model=schemas.GameOut, status_code=201, dependencies=ADMIN)
 def create_game(body: schemas.GameIn, db: DB):
     _check_scoring_type(body.scoring_type)
     game = models.Game(name=body.name, scoring_type=body.scoring_type)
@@ -117,7 +131,7 @@ def create_game(body: schemas.GameIn, db: DB):
     return game
 
 
-@app.put("/api/games/{game_id}", response_model=schemas.GameOut)
+@api.put("/games/{game_id}", response_model=schemas.GameOut, dependencies=ADMIN)
 def update_game(game_id: int, body: schemas.GameIn, db: DB):
     _check_scoring_type(body.scoring_type)
     game = _get_or_404(db, models.Game, game_id, "Game")
@@ -127,7 +141,7 @@ def update_game(game_id: int, body: schemas.GameIn, db: DB):
     return game
 
 
-@app.delete("/api/games/{game_id}", status_code=204)
+@api.delete("/games/{game_id}", status_code=204, dependencies=ADMIN)
 def delete_game(game_id: int, db: DB):
     game = _get_or_404(db, models.Game, game_id, "Game")
     if db.scalar(select(exists().where(models.Play.game_id == game_id))):
@@ -174,7 +188,7 @@ def _all_player_ids(db: Session) -> list[int]:
     return list(db.scalars(select(models.Player.id).order_by(models.Player.name)))
 
 
-@app.get("/api/plays", response_model=list[schemas.PlayOut])
+@api.get("/plays", response_model=list[schemas.PlayOut])
 def list_plays(db: DB):
     plays = db.scalars(
         select(models.Play)
@@ -188,7 +202,7 @@ def list_plays(db: DB):
     return [_play_out(p, ids) for p in plays]
 
 
-@app.post("/api/plays", response_model=schemas.PlayOut, status_code=201)
+@api.post("/plays", response_model=schemas.PlayOut, status_code=201)
 def create_play(body: schemas.PlayIn, db: DB):
     game = _get_or_404(db, models.Game, body.game_id, "Game")
     player_ids = [r.player_id for r in body.results]
@@ -209,12 +223,17 @@ def create_play(body: schemas.PlayIn, db: DB):
     return _play_out(play, _all_player_ids(db))
 
 
-@app.delete("/api/plays/{play_id}", status_code=204)
+@api.delete("/plays/{play_id}", status_code=204)
 def delete_play(play_id: int, db: DB):
     play = _get_or_404(db, models.Play, play_id, "Game played")
     db.delete(play)
     db.commit()
     return Response(status_code=204)
+
+
+app.include_router(auth.router)
+app.include_router(auth.me_router)
+app.include_router(api)
 
 
 # ---------- Frontend (built React app), if present ----------

@@ -7,7 +7,7 @@ A fun little app for tracking board/card game scores on games night: who played,
 - **Home** lists every game played, newest first, with everyone's score and who was away. On desktop you log a game from the side panel; on a phone, tap **+ Log game**.
 - **Admin** adds, renames and deletes players and games, and sets each game's scoring type.
 
-There's no login yet: anyone with the link can edit.
+Everyone signs in with your OIDC provider (authentik today). Anyone signed in can see games and log or delete results; only admins see **Admin**. Profiles are usernames only for now.
 
 ## Run it locally
 
@@ -17,7 +17,21 @@ You need [uv](https://docs.astral.sh/uv/) and Node 20+. uv installs Python for y
 make dev    # installs dependencies, then runs the API (:8000) and frontend (:5173)
 ```
 
-Open http://localhost:5173; it forwards `/api` to :8000. Run `make` to list every command. To add a backend dependency, run `uv add <package>` in `backend/`.
+Open http://localhost:5173; it forwards `/api` to :8000. Locally you're signed in as an admin called `dev` without an OIDC provider (`LEDGER_DEV_LOGIN_AS=yourname make dev` picks another name). To try real sign-in locally against your authentik:
+
+1. In the authentik provider, add a second redirect URI: `http://localhost:5173/api/auth/callback`.
+2. Export the sign-in variables (see [Sign-in](#sign-in-oidc)) with `LEDGER_BASE_URL=http://localhost:5173`, then run `make dev`:
+
+   ```bash
+   export LEDGER_OIDC_ISSUER=https://<authentik>/application/o/ledger/
+   export LEDGER_OIDC_CLIENT_ID=... LEDGER_OIDC_CLIENT_SECRET=...
+   export LEDGER_BASE_URL=http://localhost:5173
+   export LEDGER_SESSION_SECRET=$(openssl rand -base64 48)
+   export LEDGER_ADMIN_GROUPS=ledger-admins
+   make dev
+   ```
+
+3. To see what a non-admin sees, leave `LEDGER_ADMIN_GROUPS` empty (or sign in as another authentik user). Open `localhost`, not `127.0.0.1`, so the sign-in cookie comes back. Run `make` to list every command. To add a backend dependency, run `uv add <package>` in `backend/`.
 
 Data is stored in `backend/ledger.db` (SQLite). Set `LEDGER_DATABASE_URL` to put it somewhere else.
 
@@ -35,9 +49,40 @@ Ledger ships as one Docker image: the built React app and the FastAPI API in a s
 
 - **Port:** listens on `0.0.0.0:8000`. Nothing else is exposed.
 - **Health:** `GET /api/health` returns `{"status": "ok"}` with no sign-in. The image's `HEALTHCHECK` calls it, so `docker ps` shows `(healthy)`.
-- **Sign-in:** none for now (anyone with the link can edit). OIDC via authentik is planned.
+- **Sign-in:** OIDC, as a client of authentik (see [Sign-in](#sign-in-oidc)). `/api/health` and the landing page are the only things you can reach without signing in (the API docs pages are turned off).
 - **Data:** SQLite at `/data/ledger.db`. Keep `/data` on a persistent volume. The image includes Python's `sqlite3` module for backups.
-- **Secrets:** none today. Any added later are read from environment variables, never baked into the image. `LEDGER_DATABASE_URL` overrides the database location.
+- **Secrets:** the OIDC client secret and session secret are read from environment variables, never baked into the image. `LEDGER_DATABASE_URL` overrides the database location.
+
+### Sign-in (OIDC)
+
+Ledger is a standard OpenID Connect client: it reads the provider's endpoints from `<issuer>/.well-known/openid-configuration` and uses the authorization code flow with PKCE. Nothing in it is authentik-specific, so switching to Keycloak later only means changing these variables.
+
+| Variable | Required | What it is |
+| --- | --- | --- |
+| `LEDGER_OIDC_ISSUER` | yes | The provider's issuer URL. authentik: `https://<authentik>/application/o/<app-slug>/` |
+| `LEDGER_OIDC_CLIENT_ID` | yes | Client ID from the provider |
+| `LEDGER_OIDC_CLIENT_SECRET` | yes | Client secret from the provider |
+| `LEDGER_BASE_URL` | yes | Where people open Ledger, e.g. `https://ledger.example.com`. The callback is `<base>/api/auth/callback`. An `https://` URL makes the session cookie secure-only. |
+| `LEDGER_SESSION_SECRET` | yes | At least 32 random characters that sign the session cookie: `openssl rand -base64 48`. Changing it signs everyone out. |
+| `LEDGER_ADMIN_GROUPS` | recommended | Comma-separated group names (the `groups` claim) allowed into Admin |
+| `LEDGER_ADMIN_USERS` | optional | Comma-separated usernames (`preferred_username`, exact match) allowed into Admin. Only safe if people can't change their own username at the provider. |
+| `LEDGER_OIDC_SCOPES` | no | Defaults to `openid profile email` |
+
+If `LEDGER_OIDC_ISSUER` is set and any other required variable is missing, Ledger refuses to start. If it isn't set at all, Ledger starts but nobody can sign in. With neither admin setting, nobody can use Admin.
+
+A sign-in lasts 7 days. Changing the admin env vars takes effect on restart; a change to someone's groups (or disabling them) in the provider takes effect when they next sign in, so at most 7 days later. To sign everyone out at once, change `LEDGER_SESSION_SECRET`. Signing out ends the Ledger session only; you stay signed in to authentik.
+
+Ledger only accepts ID tokens signed with the provider's keys (no `none` or shared-secret algorithms), checks the issuer, audience, nonce and PKCE, and only takes `groups` from the userinfo endpoint when it is for the same person as the ID token.
+
+#### Set it up in authentik
+
+1. **Applications → Providers → Create → OAuth2/OpenID Provider.** Name it `Ledger`, pick your usual authorization flow, set **Client type** to *Confidential*, and add the redirect URI `https://ledger.example.com/api/auth/callback` (strict). Leave the default scopes (`openid`, `email`, `profile`); authentik's `profile` scope includes the `groups` claim.
+2. **Applications → Applications → Create.** Name it `Ledger`, slug `ledger`, provider `Ledger`, launch URL `https://ledger.example.com`.
+3. Copy the provider's **Client ID** and **Client Secret** into `LEDGER_OIDC_CLIENT_ID` and `LEDGER_OIDC_CLIENT_SECRET`, and set `LEDGER_OIDC_ISSUER=https://<authentik>/application/o/ledger/`.
+4. Pick who is admin: create a group (say `ledger-admins`), put yourself in it, and set `LEDGER_ADMIN_GROUPS=ledger-admins`. (`LEDGER_ADMIN_USERS=<your username>` also works, but only if users can't rename themselves in authentik.)
+5. Optional: to keep strangers out entirely, bind a group or policy to the application in authentik so only your games night crowd can sign in.
+
+For Keycloak later: create a confidential OpenID Connect client with the same redirect URI, use `https://<keycloak>/realms/<realm>` as the issuer, and add a *Group Membership* mapper (claim `groups`, full group path off) if you use `LEDGER_ADMIN_GROUPS`.
 
 ### Run the image locally
 
@@ -45,6 +90,8 @@ Ledger ships as one Docker image: the built React app and the FastAPI API in a s
 make docker-build
 make docker-run   # builds, then runs on :8000 with data in the ledger-data volume
 ```
+
+Without the sign-in variables the image shows the landing page but nobody can sign in. Pass them with `docker run -e ...` to try it for real.
 
 ### Make a release
 
