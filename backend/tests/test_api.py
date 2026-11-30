@@ -157,3 +157,9 @@ def test_cannot_delete_player_or_game_with_history(client):
     assert client.delete(f"/api/plays/{pid}").status_code == 204
     assert client.delete(f"/api/players/{a}").status_code == 204
     assert client.delete(f"/api/games/{gid}").status_code == 204
+
+
+def test_health(client):
+    r = client.get("/api/health")
+    assert r.status_code == 200
+    assert r.json() == {"status": "ok"}

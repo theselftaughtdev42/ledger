@@ -31,14 +31,34 @@ make check       # both
 
 ## Deploy
 
-`make build` puts the built frontend in `backend/static`, and FastAPI serves it alongside the API, so the whole app is one process. The `Dockerfile` does both steps:
+Ledger ships as one Docker image: the built React app and the FastAPI API in a single long-lived container. The image is the only way it is delivered.
+
+- **Port:** listens on `0.0.0.0:8000`. Nothing else is exposed.
+- **Health:** `GET /api/health` returns `{"status": "ok"}` with no sign-in. The image's `HEALTHCHECK` calls it, so `docker ps` shows `(healthy)`.
+- **Sign-in:** none for now (anyone with the link can edit). OIDC via authentik is planned.
+- **Data:** SQLite at `/data/ledger.db`. Keep `/data` on a persistent volume. The image includes Python's `sqlite3` module for backups.
+- **Secrets:** none today. Any added later are read from environment variables, never baked into the image. `LEDGER_DATABASE_URL` overrides the database location.
+
+### Run the image locally
 
 ```bash
 make docker-build
-make docker-run   # builds, then runs on :8000
+make docker-run   # builds, then runs on :8000 with data in the ledger-data volume
 ```
 
-Keep `/data` on a persistent volume: that's where the SQLite database lives.
+### Make a release
+
+Releases are cut from `main` by pushing a version tag:
+
+```bash
+git checkout main && git pull
+git tag v1.2.0
+git push origin v1.2.0
+```
+
+The **Release** workflow checks the tag's commit is on `main`, runs the tests, then publishes `ghcr.io/theselftaughtdev42/ledger:1.2.0`. A tag on any other commit, or failing tests, stops the release. No `latest` tag is ever published.
+
+Every pull request runs the tests and builds the image without publishing it. Base images and CI actions are pinned by digest/SHA, and Dependabot keeps them, the Python (uv) and npm dependencies current.
 
 ## Adding a scoring type
 

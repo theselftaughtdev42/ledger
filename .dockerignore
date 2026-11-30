@@ -3,3 +3,7 @@
 **/__pycache__
 backend/static
 *.db
+.git
+.github
+**/.pytest_cache
+**/*.tsbuildinfo

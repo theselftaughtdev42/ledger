@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, HTTPException, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import exists, select
+from sqlalchemy import exists, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
@@ -39,6 +39,15 @@ def _commit_unique(db: Session, label: str) -> None:
     except IntegrityError:
         db.rollback()
         raise HTTPException(409, f"A {label} with that name already exists")
+
+
+# ---------- Health ----------
+
+
+@app.get("/api/health")
+def health(db: DB):
+    db.execute(text("SELECT 1"))
+    return {"status": "ok"}
 
 
 # ---------- Scoring types ----------
