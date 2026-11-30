@@ -1,0 +1,50 @@
+from datetime import date
+
+from sqlalchemy import Date, ForeignKey, String, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from .db import Base
+
+
+class Player(Base):
+    __tablename__ = "players"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(50), unique=True)
+
+
+class Game(Base):
+    __tablename__ = "games"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(80), unique=True)
+    # Key into app.scoring.SCORING_TYPES, e.g. "highest_score".
+    scoring_type: Mapped[str] = mapped_column(String(40))
+
+
+class Play(Base):
+    """One game played on one night, with a result per player who took part."""
+
+    __tablename__ = "plays"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    game_id: Mapped[int] = mapped_column(ForeignKey("games.id", ondelete="RESTRICT"))
+    played_on: Mapped[date] = mapped_column(Date)
+
+    game: Mapped[Game] = relationship()
+    results: Mapped[list["Result"]] = relationship(
+        back_populates="play", cascade="all, delete-orphan", order_by="Result.id"
+    )
+
+
+class Result(Base):
+    __tablename__ = "results"
+    __table_args__ = (UniqueConstraint("play_id", "player_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    play_id: Mapped[int] = mapped_column(ForeignKey("plays.id", ondelete="CASCADE"))
+    player_id: Mapped[int] = mapped_column(ForeignKey("players.id", ondelete="RESTRICT"))
+    score: Mapped[int]
+
+    play: Mapped[Play] = relationship(back_populates="results")
+    player: Mapped[Player] = relationship()

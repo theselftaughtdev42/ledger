@@ -1,0 +1,225 @@
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Annotated
+
+from fastapi import Depends, FastAPI, HTTPException, Response
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from sqlalchemy import exists, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, selectinload
+
+from . import models, schemas
+from .db import Base, engine, get_session
+from .scoring import SCORING_TYPES
+
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    Base.metadata.create_all(engine)
+    yield
+
+
+app = FastAPI(title="Ledger", lifespan=lifespan)
+
+DB = Annotated[Session, Depends(get_session)]
+
+
+def _get_or_404(db: Session, model, obj_id: int, label: str):
+    obj = db.get(model, obj_id)
+    if obj is None:
+        raise HTTPException(404, f"{label} not found")
+    return obj
+
+
+def _commit_unique(db: Session, label: str) -> None:
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, f"A {label} with that name already exists")
+
+
+# ---------- Scoring types ----------
+
+
+@app.get("/api/scoring-types", response_model=list[schemas.ScoringTypeOut])
+def list_scoring_types():
+    return [
+        schemas.ScoringTypeOut(key=t.key, label=t.label, description=t.description)
+        for t in SCORING_TYPES.values()
+    ]
+
+
+# ---------- Players ----------
+
+
+@app.get("/api/players", response_model=list[schemas.PlayerOut])
+def list_players(db: DB):
+    return db.scalars(select(models.Player).order_by(models.Player.name)).all()
+
+
+@app.post("/api/players", response_model=schemas.PlayerOut, status_code=201)
+def create_player(body: schemas.PlayerIn, db: DB):
+    player = models.Player(name=body.name)
+    db.add(player)
+    _commit_unique(db, "player")
+    return player
+
+
+@app.put("/api/players/{player_id}", response_model=schemas.PlayerOut)
+def update_player(player_id: int, body: schemas.PlayerIn, db: DB):
+    player = _get_or_404(db, models.Player, player_id, "Player")
+    player.name = body.name
+    _commit_unique(db, "player")
+    return player
+
+
+@app.delete("/api/players/{player_id}", status_code=204)
+def delete_player(player_id: int, db: DB):
+    player = _get_or_404(db, models.Player, player_id, "Player")
+    if db.scalar(select(exists().where(models.Result.player_id == player_id))):
+        raise HTTPException(409, f"{player.name} has scores logged, so they can't be deleted")
+    db.delete(player)
+    db.commit()
+    return Response(status_code=204)
+
+
+# ---------- Games ----------
+
+
+def _check_scoring_type(key: str) -> None:
+    if key not in SCORING_TYPES:
+        raise HTTPException(422, f"Unknown scoring type '{key}'")
+
+
+@app.get("/api/games", response_model=list[schemas.GameOut])
+def list_games(db: DB):
+    return db.scalars(select(models.Game).order_by(models.Game.name)).all()
+
+
+@app.post("/api/games", response_model=schemas.GameOut, status_code=201)
+def create_game(body: schemas.GameIn, db: DB):
+    _check_scoring_type(body.scoring_type)
+    game = models.Game(name=body.name, scoring_type=body.scoring_type)
+    db.add(game)
+    _commit_unique(db, "game")
+    return game
+
+
+@app.put("/api/games/{game_id}", response_model=schemas.GameOut)
+def update_game(game_id: int, body: schemas.GameIn, db: DB):
+    _check_scoring_type(body.scoring_type)
+    game = _get_or_404(db, models.Game, game_id, "Game")
+    game.name = body.name
+    game.scoring_type = body.scoring_type
+    _commit_unique(db, "game")
+    return game
+
+
+@app.delete("/api/games/{game_id}", status_code=204)
+def delete_game(game_id: int, db: DB):
+    game = _get_or_404(db, models.Game, game_id, "Game")
+    if db.scalar(select(exists().where(models.Play.game_id == game_id))):
+        raise HTTPException(409, f"{game.name} has been played, so it can't be deleted")
+    db.delete(game)
+    db.commit()
+    return Response(status_code=204)
+
+
+# ---------- Plays (games played) ----------
+
+
+def _play_out(play: models.Play, all_player_ids: list[int]) -> schemas.PlayOut:
+    scoring = SCORING_TYPES[play.game.scoring_type]
+    winners = set(scoring.decide_winners(play.results))
+    ordered = sorted(play.results, key=lambda r: (-r.score, r.player.name.lower()))
+    results = []
+    for r in ordered:
+        # Standard competition ranking: ties share a rank (1, 1, 3...).
+        rank = 1 + sum(1 for o in ordered if o.score > r.score)
+        results.append(
+            schemas.ResultOut(
+                player_id=r.player_id,
+                player_name=r.player.name,
+                score=r.score,
+                rank=rank,
+                is_winner=r.player_id in winners,
+            )
+        )
+    played = {r.player_id for r in play.results}
+    return schemas.PlayOut(
+        id=play.id,
+        game_id=play.game_id,
+        game_name=play.game.name,
+        scoring_type=play.game.scoring_type,
+        played_on=play.played_on,
+        results=results,
+        winner_ids=[r.player_id for r in results if r.is_winner],
+        absent_player_ids=[pid for pid in all_player_ids if pid not in played],
+    )
+
+
+def _all_player_ids(db: Session) -> list[int]:
+    return list(db.scalars(select(models.Player.id).order_by(models.Player.name)))
+
+
+@app.get("/api/plays", response_model=list[schemas.PlayOut])
+def list_plays(db: DB):
+    plays = db.scalars(
+        select(models.Play)
+        .options(
+            selectinload(models.Play.game),
+            selectinload(models.Play.results).selectinload(models.Result.player),
+        )
+        .order_by(models.Play.played_on.desc(), models.Play.id.desc())
+    ).all()
+    ids = _all_player_ids(db)
+    return [_play_out(p, ids) for p in plays]
+
+
+@app.post("/api/plays", response_model=schemas.PlayOut, status_code=201)
+def create_play(body: schemas.PlayIn, db: DB):
+    game = _get_or_404(db, models.Game, body.game_id, "Game")
+    player_ids = [r.player_id for r in body.results]
+    if len(set(player_ids)) != len(player_ids):
+        raise HTTPException(422, "Each player can only have one score per game")
+    known = set(db.scalars(select(models.Player.id).where(models.Player.id.in_(player_ids))))
+    missing = set(player_ids) - known
+    if missing:
+        raise HTTPException(422, f"Unknown player id(s): {sorted(missing)}")
+    play = models.Play(
+        game=game,
+        played_on=body.played_on,
+        results=[models.Result(player_id=r.player_id, score=r.score) for r in body.results],
+    )
+    db.add(play)
+    db.commit()
+    db.refresh(play)
+    return _play_out(play, _all_player_ids(db))
+
+
+@app.delete("/api/plays/{play_id}", status_code=204)
+def delete_play(play_id: int, db: DB):
+    play = _get_or_404(db, models.Play, play_id, "Game played")
+    db.delete(play)
+    db.commit()
+    return Response(status_code=204)
+
+
+# ---------- Frontend (built React app), if present ----------
+
+STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+
+if STATIC_DIR.is_dir():
+    app.mount("/assets", StaticFiles(directory=STATIC_DIR / "assets"), name="assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def spa(path: str):
+        if path.startswith("api/"):
+            raise HTTPException(404, "Not found")
+        file = STATIC_DIR / path
+        if path and file.is_file() and STATIC_DIR in file.resolve().parents:
+            return FileResponse(file)
+        return FileResponse(STATIC_DIR / "index.html")
