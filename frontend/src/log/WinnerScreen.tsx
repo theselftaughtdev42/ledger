@@ -15,7 +15,7 @@ export default function WinnerScreen({
 }: {
   play: Play;
   players: Player[];
-  headingRef: RefObject<HTMLHeadingElement>;
+  headingRef: RefObject<HTMLHeadingElement | null>;
   onLogAnother: () => void;
 }) {
   const winners = play.results.filter((r) => r.is_winner);
