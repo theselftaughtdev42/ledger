@@ -2,28 +2,43 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, Response
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import exists, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from . import models, schemas
-from .db import Base, engine, get_session
-from .scoring import SCORING_TYPES
+from starlette.middleware.sessions import SessionMiddleware
 
-
+from . import auth, models, schemas
+from .colors import PALETTE, first_free
+from .db import engine, get_session, migrate
+from .scoring import SCORING_TYPES, ResultError
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    Base.metadata.create_all(engine)
+    migrate(engine)
     yield
 
 
-app = FastAPI(title="Ledger", lifespan=lifespan)
+# No public API docs: they would be the only thing visible without signing in.
+app = FastAPI(title="Ledger", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+app.state.auth = auth.load_settings()
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=app.state.auth.session_secret,
+    session_cookie="ledger_session",
+    max_age=auth.SESSION_MAX_AGE,
+    same_site="lax",
+    https_only=app.state.auth.secure_cookies,
+)
 
 DB = Annotated[Session, Depends(get_session)]
+ADMIN = [Depends(auth.require_admin)]
+
+# Everything under /api needs a signed-in user, except health and sign-in itself.
+api = APIRouter(prefix="/api", dependencies=[Depends(auth.current_user)])
 
 
 def _get_or_404(db: Session, model, obj_id: int, label: str):
@@ -36,8 +51,10 @@ def _get_or_404(db: Session, model, obj_id: int, label: str):
 def _commit_unique(db: Session, label: str) -> None:
     try:
         db.commit()
-    except IntegrityError:
+    except IntegrityError as e:
         db.rollback()
+        if "players.color" in str(e.orig):
+            raise HTTPException(409, "Someone just took that colour. Try again.")
         raise HTTPException(409, f"A {label} with that name already exists")
 
 
@@ -53,10 +70,10 @@ def health(db: DB):
 # ---------- Scoring types ----------
 
 
-@app.get("/api/scoring-types", response_model=list[schemas.ScoringTypeOut])
+@api.get("/scoring-types", response_model=list[schemas.ScoringTypeOut])
 def list_scoring_types():
     return [
-        schemas.ScoringTypeOut(key=t.key, label=t.label, description=t.description)
+        schemas.ScoringTypeOut(key=t.key, label=t.label, description=t.description, entry=t.entry)
         for t in SCORING_TYPES.values()
     ]
 
@@ -64,28 +81,40 @@ def list_scoring_types():
 # ---------- Players ----------
 
 
-@app.get("/api/players", response_model=list[schemas.PlayerOut])
+@api.get("/player-colors", response_model=list[schemas.ColorOut])
+def list_player_colors():
+    return [schemas.ColorOut(hex=h, name=n) for h, n in PALETTE]
+
+
+@api.get("/players", response_model=list[schemas.PlayerOut])
 def list_players(db: DB):
     return db.scalars(select(models.Player).order_by(models.Player.name)).all()
 
 
-@app.post("/api/players", response_model=schemas.PlayerOut, status_code=201)
+@api.post("/players", response_model=schemas.PlayerOut, status_code=201, dependencies=ADMIN)
 def create_player(body: schemas.PlayerIn, db: DB):
-    player = models.Player(name=body.name)
+    taken = set(db.scalars(select(models.Player.color)))
+    player = models.Player(name=body.name, color=first_free(taken))
     db.add(player)
     _commit_unique(db, "player")
     return player
 
 
-@app.put("/api/players/{player_id}", response_model=schemas.PlayerOut)
-def update_player(player_id: int, body: schemas.PlayerIn, db: DB):
+@api.patch("/players/{player_id}", response_model=schemas.PlayerOut, dependencies=ADMIN)
+def update_player(player_id: int, body: schemas.PlayerUpdate, db: DB):
     player = _get_or_404(db, models.Player, player_id, "Player")
-    player.name = body.name
+    if body.color is not None and body.color != player.color:
+        owner = db.scalar(select(models.Player).where(models.Player.color == body.color))
+        if owner is not None:
+            raise HTTPException(409, f"{owner.name} already has that colour")
+        player.color = body.color
+    if body.name is not None:
+        player.name = body.name
     _commit_unique(db, "player")
     return player
 
 
-@app.delete("/api/players/{player_id}", status_code=204)
+@api.delete("/players/{player_id}", status_code=204, dependencies=ADMIN)
 def delete_player(player_id: int, db: DB):
     player = _get_or_404(db, models.Player, player_id, "Player")
     if db.scalar(select(exists().where(models.Result.player_id == player_id))):
@@ -103,12 +132,12 @@ def _check_scoring_type(key: str) -> None:
         raise HTTPException(422, f"Unknown scoring type '{key}'")
 
 
-@app.get("/api/games", response_model=list[schemas.GameOut])
+@api.get("/games", response_model=list[schemas.GameOut])
 def list_games(db: DB):
     return db.scalars(select(models.Game).order_by(models.Game.name)).all()
 
 
-@app.post("/api/games", response_model=schemas.GameOut, status_code=201)
+@api.post("/games", response_model=schemas.GameOut, status_code=201, dependencies=ADMIN)
 def create_game(body: schemas.GameIn, db: DB):
     _check_scoring_type(body.scoring_type)
     game = models.Game(name=body.name, scoring_type=body.scoring_type)
@@ -117,17 +146,21 @@ def create_game(body: schemas.GameIn, db: DB):
     return game
 
 
-@app.put("/api/games/{game_id}", response_model=schemas.GameOut)
+@api.put("/games/{game_id}", response_model=schemas.GameOut, dependencies=ADMIN)
 def update_game(game_id: int, body: schemas.GameIn, db: DB):
     _check_scoring_type(body.scoring_type)
     game = _get_or_404(db, models.Game, game_id, "Game")
+    if body.scoring_type != game.scoring_type and db.scalar(
+        select(exists().where(models.Play.game_id == game_id))
+    ):
+        raise HTTPException(409, f"{game.name} has been played, so its scoring type can't change")
     game.name = body.name
     game.scoring_type = body.scoring_type
     _commit_unique(db, "game")
     return game
 
 
-@app.delete("/api/games/{game_id}", status_code=204)
+@api.delete("/games/{game_id}", status_code=204, dependencies=ADMIN)
 def delete_game(game_id: int, db: DB):
     game = _get_or_404(db, models.Game, game_id, "Game")
     if db.scalar(select(exists().where(models.Play.game_id == game_id))):
@@ -141,22 +174,21 @@ def delete_game(game_id: int, db: DB):
 
 
 def _play_out(play: models.Play, all_player_ids: list[int]) -> schemas.PlayOut:
-    scoring = SCORING_TYPES[play.game.scoring_type]
-    winners = set(scoring.decide_winners(play.results))
-    ordered = sorted(play.results, key=lambda r: (-r.score, r.player.name.lower()))
-    results = []
-    for r in ordered:
-        # Standard competition ranking: ties share a rank (1, 1, 3...).
-        rank = 1 + sum(1 for o in ordered if o.score > r.score)
-        results.append(
-            schemas.ResultOut(
-                player_id=r.player_id,
-                player_name=r.player.name,
-                score=r.score,
-                rank=rank,
-                is_winner=r.player_id in winners,
-            )
+    # Placed players first (best rank first), then the rest; by name within each.
+    ordered = sorted(
+        play.results,
+        key=lambda r: (r.rank is None, r.rank or 0, not r.won, r.player.name.lower()),
+    )
+    results = [
+        schemas.ResultOut(
+            player_id=r.player_id,
+            player_name=r.player.name,
+            score=r.score,
+            rank=r.rank,
+            is_winner=r.won,
         )
+        for r in ordered
+    ]
     played = {r.player_id for r in play.results}
     return schemas.PlayOut(
         id=play.id,
@@ -174,7 +206,7 @@ def _all_player_ids(db: Session) -> list[int]:
     return list(db.scalars(select(models.Player.id).order_by(models.Player.name)))
 
 
-@app.get("/api/plays", response_model=list[schemas.PlayOut])
+@api.get("/plays", response_model=list[schemas.PlayOut])
 def list_plays(db: DB):
     plays = db.scalars(
         select(models.Play)
@@ -188,20 +220,32 @@ def list_plays(db: DB):
     return [_play_out(p, ids) for p in plays]
 
 
-@app.post("/api/plays", response_model=schemas.PlayOut, status_code=201)
+@api.post("/plays", response_model=schemas.PlayOut, status_code=201)
 def create_play(body: schemas.PlayIn, db: DB):
     game = _get_or_404(db, models.Game, body.game_id, "Game")
     player_ids = [r.player_id for r in body.results]
     if len(set(player_ids)) != len(player_ids):
-        raise HTTPException(422, "Each player can only have one score per game")
+        raise HTTPException(422, "Each player can only appear once per game")
     known = set(db.scalars(select(models.Player.id).where(models.Player.id.in_(player_ids))))
     missing = set(player_ids) - known
     if missing:
         raise HTTPException(422, f"Unknown player id(s): {sorted(missing)}")
+    try:
+        outcomes = SCORING_TYPES[game.scoring_type].resolve(body.results)
+    except ResultError as e:
+        raise HTTPException(422, str(e))
     play = models.Play(
         game=game,
         played_on=body.played_on,
-        results=[models.Result(player_id=r.player_id, score=r.score) for r in body.results],
+        results=[
+            models.Result(
+                player_id=r.player_id,
+                score=r.score,
+                rank=outcomes[r.player_id].rank,
+                won=outcomes[r.player_id].won,
+            )
+            for r in body.results
+        ],
     )
     db.add(play)
     db.commit()
@@ -209,7 +253,7 @@ def create_play(body: schemas.PlayIn, db: DB):
     return _play_out(play, _all_player_ids(db))
 
 
-@app.delete("/api/plays/{play_id}", status_code=204)
+@api.delete("/plays/{play_id}", status_code=204)
 def delete_play(play_id: int, db: DB):
     play = _get_or_404(db, models.Play, play_id, "Game played")
     db.delete(play)
@@ -217,9 +261,18 @@ def delete_play(play_id: int, db: DB):
     return Response(status_code=204)
 
 
+app.include_router(auth.router)
+app.include_router(auth.me_router)
+app.include_router(api)
+
+
 # ---------- Frontend (built React app), if present ----------
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+# The page, service worker and manifest point at the current build, so browsers
+# must check for a new version every time instead of guessing from file dates.
+NO_CACHE = {"Cache-Control": "no-cache"}
+REVALIDATE = {"index.html", "sw.js", "manifest.webmanifest"}
 
 if STATIC_DIR.is_dir():
     app.mount("/assets", StaticFiles(directory=STATIC_DIR / "assets"), name="assets")
@@ -230,5 +283,6 @@ if STATIC_DIR.is_dir():
             raise HTTPException(404, "Not found")
         file = STATIC_DIR / path
         if path and file.is_file() and STATIC_DIR in file.resolve().parents:
-            return FileResponse(file)
-        return FileResponse(STATIC_DIR / "index.html")
+            headers = NO_CACHE if path in REVALIDATE else None
+            return FileResponse(file, headers=headers)
+        return FileResponse(STATIC_DIR / "index.html", headers=NO_CACHE)

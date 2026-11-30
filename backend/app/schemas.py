@@ -2,6 +2,8 @@ from datetime import date
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from .colors import HEXES
+
 
 class NameIn(BaseModel):
     name: str = Field(min_length=1, max_length=50)
@@ -19,9 +21,37 @@ class PlayerIn(NameIn):
     pass
 
 
+class PlayerUpdate(BaseModel):
+    """Rename and/or recolour; leave a field out to keep it."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=50)
+    color: str | None = None
+
+    @field_validator("name")
+    @classmethod
+    def strip(cls, v: str | None) -> str | None:
+        return None if v is None else NameIn.strip(v)
+
+    @field_validator("color")
+    @classmethod
+    def in_palette(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        v = v.upper()
+        if v not in HEXES:
+            raise ValueError("Pick one of the palette colours")
+        return v
+
+
 class PlayerOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
+    name: str
+    color: str | None
+
+
+class ColorOut(BaseModel):
+    hex: str
     name: str
 
 
@@ -41,11 +71,18 @@ class ScoringTypeOut(BaseModel):
     key: str
     label: str
     description: str
+    entry: str
+
+
+# Scores must fit in a SQLite integer; nobody scores a billion at Skull King.
+MAX_SCORE = 1_000_000_000
 
 
 class ResultIn(BaseModel):
     player_id: int
-    score: int
+    score: int | None = Field(default=None, ge=-MAX_SCORE, le=MAX_SCORE)
+    # For scoring types without scores, whether this player won.
+    won: bool = False
 
 
 class PlayIn(BaseModel):
@@ -57,8 +94,8 @@ class PlayIn(BaseModel):
 class ResultOut(BaseModel):
     player_id: int
     player_name: str
-    score: int
-    rank: int
+    score: int | None
+    rank: int | None
     is_winner: bool
 
 
