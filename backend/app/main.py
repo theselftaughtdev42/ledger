@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session, selectinload
 from starlette.middleware.sessions import SessionMiddleware
 
 from . import auth, models, schemas
+from .colors import PALETTE, first_free
 from .db import engine, get_session, migrate
 from .scoring import SCORING_TYPES, ResultError
 
@@ -78,6 +79,11 @@ def list_scoring_types():
 # ---------- Players ----------
 
 
+@api.get("/player-colors", response_model=list[schemas.ColorOut])
+def list_player_colors():
+    return [schemas.ColorOut(hex=h, name=n) for h, n in PALETTE]
+
+
 @api.get("/players", response_model=list[schemas.PlayerOut])
 def list_players(db: DB):
     return db.scalars(select(models.Player).order_by(models.Player.name)).all()
@@ -85,16 +91,23 @@ def list_players(db: DB):
 
 @api.post("/players", response_model=schemas.PlayerOut, status_code=201, dependencies=ADMIN)
 def create_player(body: schemas.PlayerIn, db: DB):
-    player = models.Player(name=body.name)
+    taken = set(db.scalars(select(models.Player.color)))
+    player = models.Player(name=body.name, color=first_free(taken))
     db.add(player)
     _commit_unique(db, "player")
     return player
 
 
-@api.put("/players/{player_id}", response_model=schemas.PlayerOut, dependencies=ADMIN)
-def update_player(player_id: int, body: schemas.PlayerIn, db: DB):
+@api.patch("/players/{player_id}", response_model=schemas.PlayerOut, dependencies=ADMIN)
+def update_player(player_id: int, body: schemas.PlayerUpdate, db: DB):
     player = _get_or_404(db, models.Player, player_id, "Player")
-    player.name = body.name
+    if body.color is not None and body.color != player.color:
+        owner = db.scalar(select(models.Player).where(models.Player.color == body.color))
+        if owner is not None:
+            raise HTTPException(409, f"{owner.name} already has that colour")
+        player.color = body.color
+    if body.name is not None:
+        player.name = body.name
     _commit_unique(db, "player")
     return player
 

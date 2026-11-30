@@ -11,6 +11,9 @@ class Player(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(50), unique=True)
+    # "#RRGGBB" from app.colors.PALETTE, unique per player. Only None when every
+    # palette colour was taken as the player was added.
+    color: Mapped[str | None] = mapped_column(String(7), unique=True)
 
 
 class Game(Base):

@@ -101,7 +101,8 @@ def test_signed_in_player_can_log_games_but_not_use_admin(client, monkeypatch):
     assert client.get("/api/me").json() == {"username": "sam", "is_admin": False}
     assert client.get("/api/players").status_code == 200
     assert client.post("/api/players", json={"name": "Lou"}).status_code == 403
-    assert client.put(f"/api/players/{pid}", json={"name": "X"}).status_code == 403
+    assert client.patch(f"/api/players/{pid}", json={"name": "X"}).status_code == 403
+    assert client.patch(f"/api/players/{pid}", json={"color": "#B79CFF"}).status_code == 403
     assert client.delete(f"/api/players/{pid}").status_code == 403
     assert client.post("/api/games", json={"name": "Risk"}).status_code == 403
     assert client.delete(f"/api/games/{gid}").status_code == 403
