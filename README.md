@@ -11,13 +11,13 @@ There's no login yet: anyone with the link can edit.
 
 ## Run it locally
 
-You need Python 3.12+ and Node 20+.
+You need [uv](https://docs.astral.sh/uv/) and Node 20+. uv installs Python for you (the version is in `backend/.python-version`).
 
 ```bash
 make dev    # installs dependencies, then runs the API (:8000) and frontend (:5173)
 ```
 
-Open http://localhost:5173; it forwards `/api` to :8000. Run `make` to list every command. The virtualenv uses `python3.13`; for another version, use e.g. `make dev PYTHON=python3.12`.
+Open http://localhost:5173; it forwards `/api` to :8000. Run `make` to list every command. To add a backend dependency, run `uv add <package>` in `backend/`.
 
 Data is stored in `backend/ledger.db` (SQLite). Set `LEDGER_DATABASE_URL` to put it somewhere else.
 

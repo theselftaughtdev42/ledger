@@ -8,8 +8,10 @@ RUN npm run build
 
 FROM python:3.13-slim
 WORKDIR /app/backend
-COPY backend/requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+COPY --from=ghcr.io/astral-sh/uv:0.13.0 /uv /bin/uv
+COPY backend/pyproject.toml backend/uv.lock backend/.python-version ./
+RUN uv sync --locked --no-dev --no-cache
+ENV PATH="/app/backend/.venv/bin:$PATH"
 COPY backend/app ./app
 COPY --from=frontend /app/backend/static ./static
 ENV LEDGER_DATABASE_URL=sqlite:////data/ledger.db
