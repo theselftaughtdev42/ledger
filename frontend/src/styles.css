@@ -33,7 +33,8 @@ button, input, select { font: inherit; color: inherit; }
 
 /* ---- Top bar ---- */
 .topbar { display: flex; align-items: center; justify-content: space-between; padding: 18px 0; }
-.brand { font-family: var(--font-display); font-weight: 700; font-size: 30px; color: var(--ink); text-decoration: none; }
+.brand { display: inline-flex; align-items: center; gap: 10px; font-family: var(--font-display); font-weight: 700; font-size: 30px; color: var(--ink); text-decoration: none; }
+.brand img { display: block; }
 .nav { display: flex; gap: 8px; }
 .pill {
   display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px;

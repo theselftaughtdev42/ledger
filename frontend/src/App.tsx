@@ -8,6 +8,7 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <NavLink to="/" className="brand">
+          <img src="/logo.svg" alt="" width="44" height="44" />
           ledger
         </NavLink>
         <nav className="nav">
