@@ -5,7 +5,7 @@ import { MeContext } from "./me";
 import Home from "./pages/Home";
 import Admin from "./pages/Admin";
 import Landing from "./pages/Landing";
-import LogGamePage from "./pages/LogGamePage";
+import LogFlow from "./log/LogFlow";
 
 export default function App() {
   // undefined while we ask the server who is signed in; null means nobody.
@@ -42,7 +42,7 @@ export default function App() {
           </NavLink>
           <nav className="nav">
             <NavLink to="/" end className="pill">
-              Games
+              Results
             </NavLink>
             {me.is_admin && (
               <NavLink to="/admin" className="pill">
@@ -61,7 +61,7 @@ export default function App() {
       <main className="content">
           <Routes>
             <Route path="/" element={<Home />} />
-            <Route path="/log" element={<LogGamePage />} />
+            <Route path="/log" element={<LogFlow />} />
             <Route
               path="/admin"
               element={me.is_admin ? <Admin /> : <p className="muted">Only admins can use Admin.</p>}

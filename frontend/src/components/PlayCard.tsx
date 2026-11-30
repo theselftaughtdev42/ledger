@@ -1,11 +1,7 @@
 import { useState } from "react";
 import { Play, Player } from "../api";
 import { colorFor } from "../colors";
-
-function formatDate(iso: string): string {
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
-}
+import { formatDate } from "../dates";
 
 export default function PlayCard({
   play,

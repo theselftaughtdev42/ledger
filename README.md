@@ -35,6 +35,10 @@ Open http://localhost:5173; it forwards `/api` to :8000. Locally you're signed i
 
 Data is stored in `backend/ledger.db` (SQLite). Set `LEDGER_DATABASE_URL` to put it somewhere else.
 
+### Changing the database
+
+Ledger upgrades its database with [Alembic](https://alembic.sqlalchemy.org/) every time it starts, so a new image upgrades the data on its volume by itself. Migrations live in `backend/app/migrations/versions`. After changing `backend/app/models.py`, run `make migration m="what changed"`, check the generated file, and commit it. A database made before Ledger had migrations is recognised and kept as it is. Each start runs all pending migrations in one transaction with SQLite's foreign keys off (so table rebuilds can't cascade-delete rows), checks references afterwards, and rolls everything back if anything fails.
+
 ## Tests
 
 ```bash
@@ -50,7 +54,7 @@ Ledger ships as one Docker image: the built React app and the FastAPI API in a s
 - **Port:** listens on `0.0.0.0:8000`. Nothing else is exposed.
 - **Health:** `GET /api/health` returns `{"status": "ok"}` with no sign-in. The image's `HEALTHCHECK` calls it, so `docker ps` shows `(healthy)`.
 - **Sign-in:** OIDC, as a client of authentik (see [Sign-in](#sign-in-oidc)). `/api/health` and the landing page are the only things you can reach without signing in (the API docs pages are turned off).
-- **Data:** SQLite at `/data/ledger.db`. Keep `/data` on a persistent volume. The image includes Python's `sqlite3` module for backups.
+- **Data:** SQLite at `/data/ledger.db`, upgraded in place on start (see [Changing the database](#changing-the-database)). Keep `/data` on a persistent volume. The image includes Python's `sqlite3` module for backups.
 - **Secrets:** the OIDC client secret and session secret are read from environment variables, never baked into the image. `LEDGER_DATABASE_URL` overrides the database location.
 
 ### Sign-in (OIDC)
@@ -109,4 +113,4 @@ Every pull request runs the tests and builds the image without publishing it. Ba
 
 ## Adding a scoring type
 
-Scoring types live in `backend/app/scoring.py`. Each one is a function that takes a game's results and returns the winning player ids. To add "single winner" for Risk, write that function, register it in `SCORING_TYPES`, and it shows up in Admin automatically. The log-game form will also need a "pick the winner" mode for it.
+Scoring types live in `backend/app/scoring.py`. Each one is a `ScoringType` entry whose `decide_winners` function takes a game's results and returns the winning player ids. To add "single winner" for Risk, write that function, register it in `SCORING_TYPES`, and it shows up in Admin automatically. Then give it a step 3 in the log-game flow: `frontend/src/log/` has one results step per scoring type, registered in `resultSteps.ts` (Skull King's is `ScoresStep.tsx`); a type without one shows a "not supported yet" message instead of collecting the wrong results. See issue #11 for planned types.

@@ -12,12 +12,12 @@ from sqlalchemy.orm import Session, selectinload
 from starlette.middleware.sessions import SessionMiddleware
 
 from . import auth, models, schemas
-from .db import Base, engine, get_session
+from .db import engine, get_session, migrate
 from .scoring import SCORING_TYPES
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    Base.metadata.create_all(engine)
+    migrate(engine)
     yield
 
 

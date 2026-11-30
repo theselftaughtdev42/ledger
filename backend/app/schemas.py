@@ -43,9 +43,13 @@ class ScoringTypeOut(BaseModel):
     description: str
 
 
+# Scores must fit in a SQLite integer; nobody scores a billion at Skull King.
+MAX_SCORE = 1_000_000_000
+
+
 class ResultIn(BaseModel):
     player_id: int
-    score: int
+    score: int = Field(ge=-MAX_SCORE, le=MAX_SCORE)
 
 
 class PlayIn(BaseModel):
