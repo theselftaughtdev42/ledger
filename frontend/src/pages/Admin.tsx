@@ -214,13 +214,16 @@ function ColorSheet({ player, players, palette, onClose, onDone, onConflict }: {
 }
 
 function Games({ games, types, reload }: { games: Game[]; types: ScoringType[]; reload: () => void }) {
-  const [editing, setEditing] = useState<Game | null>(null);
+  // A game to edit, "new" for the Add game sheet, or null when closed.
+  const [editing, setEditing] = useState<Game | "new" | null>(null);
   const label = (key: string) => types.find((t) => t.key === key)?.label ?? key;
 
   return (
     <div className="stack-12">
-      <AddForm placeholder="New game name" label="game" onAdd={async (n) => { await api.addGame(n, types[0].key); reload(); }} />
-      {!games.length && <p className="muted">No games yet. Add Skull King above.</p>}
+      <div>
+        <button type="button" className="btn btn-green" onClick={() => setEditing("new")}>Add game</button>
+      </div>
+      {!games.length && <p className="muted">No games yet. Tap Add game to add Skull King.</p>}
       <div className="grid-list">
         {games.map((g) => (
           <div key={g.id} className="list-row">
@@ -232,17 +235,20 @@ function Games({ games, types, reload }: { games: Game[]; types: ScoringType[]; 
           </div>
         ))}
       </div>
-      {editing && <EditGameSheet game={editing} types={types} onClose={() => setEditing(null)} onDone={() => { setEditing(null); reload(); }} />}
+      {editing && <GameSheet game={editing === "new" ? null : editing} types={types} onClose={() => setEditing(null)} onDone={() => { setEditing(null); reload(); }} />}
     </div>
   );
 }
 
-function EditGameSheet({ game, types, onClose, onDone }: { game: Game; types: ScoringType[]; onClose: () => void; onDone: () => void }) {
-  const [name, setName] = useState(game.name);
-  const [type, setType] = useState(game.scoring_type);
+// Edits a game, or adds one when game is null. Nothing is saved until Save.
+function GameSheet({ game, types, onClose, onDone }: { game: Game | null; types: ScoringType[]; onClose: () => void; onDone: () => void }) {
+  const [name, setName] = useState(game?.name ?? "");
+  const [type, setType] = useState(game?.scoring_type ?? "");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const ref = useSheet(onClose);
+  const title = game ? "Edit game" : "Add game";
+  const canSave = !!name.trim() && !!type;
 
   async function run(fn: () => Promise<unknown>) {
     try {
@@ -259,15 +265,19 @@ function EditGameSheet({ game, types, onClose, onDone }: { game: Game; types: Sc
         className="sheet"
         role="dialog"
         aria-modal="true"
-        aria-label="Edit game"
+        aria-label={title}
         ref={ref}
         onClick={(e) => e.stopPropagation()}
-        onSubmit={(e) => { e.preventDefault(); run(() => api.updateGame(game.id, name, type)); }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!canSave) return;
+          run(() => (game ? api.updateGame(game.id, name.trim(), type) : api.addGame(name.trim(), type)));
+        }}
       >
-        <h2 className="panel-title">Edit game</h2>
+        <h2 className="panel-title">{title}</h2>
         <label className="field">
           <span>Name</span>
-          <input id="game-name" value={name} onChange={(e) => setName(e.target.value)} />
+          <input id="game-name" required placeholder={game ? undefined : "e.g. Skull King"} value={name} onChange={(e) => setName(e.target.value)} />
         </label>
         <fieldset className="stack-8">
           <legend className="field-label">How is it scored?</legend>
@@ -283,17 +293,17 @@ function EditGameSheet({ game, types, onClose, onDone }: { game: Game; types: Sc
         </fieldset>
         {error && <p className="error">{error}</p>}
         <div className="sheet-actions">
-          {confirmDelete ? (
+          {game && (confirmDelete ? (
             <>
               <button type="button" className="btn btn-danger" onClick={() => run(() => api.deleteGame(game.id))}>Yes, delete</button>
               <button type="button" className="link muted" onClick={() => setConfirmDelete(false)}>No</button>
             </>
           ) : (
             <button type="button" className="btn btn-outline-danger" onClick={() => setConfirmDelete(true)}>Delete</button>
-          )}
+          ))}
           <span className="grow" />
           <button type="button" className="link muted" onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn btn-primary">Save</button>
+          <button type="submit" className="btn btn-primary" disabled={!canSave}>Save</button>
         </div>
       </form>
     </div>
