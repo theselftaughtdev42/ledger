@@ -1,11 +1,12 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
+from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import exists, select, text
+from sqlalchemy import case, exists, func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
@@ -259,6 +260,45 @@ def delete_play(play_id: int, db: DB):
     db.delete(play)
     db.commit()
     return Response(status_code=204)
+
+
+# ---------- Stats ----------
+
+
+@api.get("/stats", response_model=schemas.StatsOut)
+def stats(db: DB, game_id: int | None = None, since: date | None = None):
+    """Stats for games played on or after `since`, optionally of one game only."""
+    in_period = [models.Play.played_on >= since] if since else []
+    in_filter = in_period + ([models.Play.game_id == game_id] if game_id is not None else [])
+
+    plays = db.scalar(select(func.count(models.Play.id)).where(*in_filter)) or 0
+
+    games = db.execute(
+        select(models.Game.id, models.Game.name, func.count(models.Play.id))
+        .join(models.Play, models.Play.game_id == models.Game.id)
+        .where(*in_period)
+        .group_by(models.Game.id)
+        .order_by(func.count(models.Play.id).desc(), models.Game.name)
+    ).all()
+
+    wins = func.sum(case((models.Result.won, 1), else_=0))
+    played = func.count(models.Result.id)
+    rows = db.execute(
+        select(models.Player.id, models.Player.name, models.Player.color, wins, played)
+        .join(models.Result, models.Result.player_id == models.Player.id)
+        .join(models.Play, models.Play.id == models.Result.play_id)
+        .where(*in_filter)
+        .group_by(models.Player.id)
+        .order_by(wins.desc(), played, models.Player.name)
+    ).all()
+
+    return schemas.StatsOut(
+        plays=plays,
+        games=[schemas.GamePlays(game_id=i, name=n, plays=c) for i, n, c in games],
+        total_wins=[
+            schemas.WinsRow(player_id=i, name=n, color=c, wins=w, played=p) for i, n, c, w, p in rows
+        ],
+    )
 
 
 app.include_router(auth.router)

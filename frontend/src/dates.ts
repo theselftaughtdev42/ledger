@@ -1,6 +1,10 @@
 /** Today's date as YYYY-MM-DD in the viewer's time zone. */
 export function today(): string {
-  const d = new Date();
+  return isoDate(new Date());
+}
+
+/** YYYY-MM-DD for a Date, in the viewer's time zone. */
+export function isoDate(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }

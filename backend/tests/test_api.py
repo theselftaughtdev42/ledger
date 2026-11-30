@@ -172,8 +172,8 @@ def test_health(client):
     assert r.json() == {"status": "ok"}
 
 
-def _play(client, gid, results):
-    return client.post("/api/plays", json={"game_id": gid, "played_on": "2026-11-28", "results": results})
+def _play(client, gid, results, day="2026-11-28"):
+    return client.post("/api/plays", json={"game_id": gid, "played_on": day, "results": results})
 
 
 def _summary(play):
@@ -266,3 +266,39 @@ def test_colour_clash_at_commit_says_so(client, monkeypatch):
     assert r.json()["detail"] == "Someone just took that colour. Try again."
     monkeypatch.undo()
     assert client.post("/api/players", json={"name": "Al"}).json()["detail"] == "A player with that name already exists"
+
+
+def _wins(stats):
+    return [(r["name"], r["wins"], r["played"]) for r in stats["total_wins"]]
+
+
+def test_stats_total_wins(client):
+    sam, jo, ben, mia = add_players(client, "Sam", "Jo", "Ben", "Mia")
+    sk = add_skull_king(client)
+    risk = client.post("/api/games", json={"name": "Risk", "scoring_type": "pick_winner"}).json()["id"]
+    # Skull King: Sam wins, then Sam and Jo tie. Risk: Ben wins. Mia never plays.
+    _play(client, sk, [{"player_id": sam, "score": 300}, {"player_id": jo, "score": 100}], day="2025-12-31")
+    _play(client, sk, [{"player_id": sam, "score": 200}, {"player_id": jo, "score": 200},
+                       {"player_id": ben, "score": 50}], day="2026-11-01")
+    _play(client, risk, [{"player_id": ben, "won": True}, {"player_id": jo}], day="2026-11-20")
+
+    s = client.get("/api/stats").json()
+    assert s["plays"] == 3
+    # A shared win counts for both; ties on wins go to fewer games played, then name.
+    assert _wins(s) == [("Sam", 2, 2), ("Ben", 1, 2), ("Jo", 1, 3)]
+    assert [(g["name"], g["plays"]) for g in s["games"]] == [("Skull King", 2), ("Risk", 1)]
+    assert s["total_wins"][0]["color"] is not None
+
+    s = client.get("/api/stats", params={"game_id": sk}).json()
+    assert s["plays"] == 2 and _wins(s) == [("Sam", 2, 2), ("Jo", 1, 2), ("Ben", 0, 1)]
+    # The game list ignores the game filter, so you can switch games.
+    assert len(s["games"]) == 2
+
+    s = client.get("/api/stats", params={"since": "2026-01-01"}).json()
+    assert s["plays"] == 2 and _wins(s) == [("Sam", 1, 1), ("Ben", 1, 2), ("Jo", 1, 2)]
+    assert [(g["name"], g["plays"]) for g in s["games"]] == [("Risk", 1), ("Skull King", 1)]
+
+
+def test_stats_when_nothing_played(client):
+    add_players(client, "Sam")
+    assert client.get("/api/stats").json() == {"plays": 0, "games": [], "total_wins": []}

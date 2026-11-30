@@ -4,6 +4,7 @@ import { api, Me, setSignedOutHandler } from "./api";
 import { MeContext } from "./me";
 import Home from "./pages/Home";
 import Admin from "./pages/Admin";
+import Stats from "./pages/Stats";
 import Landing from "./pages/Landing";
 import LogFlow from "./log/LogFlow";
 
@@ -44,6 +45,9 @@ export default function App() {
             <NavLink to="/" end className="pill">
               Results
             </NavLink>
+            <NavLink to="/stats" className="pill">
+              Stats
+            </NavLink>
             {me.is_admin && (
               <NavLink to="/admin" className="pill">
                 Admin
@@ -62,6 +66,7 @@ export default function App() {
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/log" element={<LogFlow />} />
+            <Route path="/stats" element={<Stats />} />
             <Route
               path="/admin"
               element={me.is_admin ? <Admin /> : <p className="muted">Only admins can use Admin.</p>}

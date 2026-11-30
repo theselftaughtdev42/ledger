@@ -59,7 +59,7 @@ export default function PlayCard({
   );
 }
 
-function Crown() {
+export function Crown() {
   return (
     <svg className="crown" viewBox="0 0 26 22" role="img" aria-label="Winner">
       <path

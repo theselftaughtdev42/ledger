@@ -29,6 +29,17 @@ export type NewPlay = {
   results: { player_id: number; score?: number; won?: boolean }[];
 };
 
+export type WinsRow = { player_id: number; name: string; color: string | null; wins: number; played: number };
+export type Stats = {
+  /** Games played that match the filters. */
+  plays: number;
+  /** Games played in the period (ignoring the game filter), most played first. */
+  games: { game_id: number; name: string; plays: number }[];
+  /** Everyone who played: most wins first. A shared win counts for each winner. */
+  total_wins: WinsRow[];
+};
+export type StatsFilter = { game_id?: number; since?: string };
+
 /** Called when the server says the session has ended, so the app can show the landing page. */
 let onSignedOut = () => {};
 export function setSignedOutHandler(handler: () => void) {
@@ -79,4 +90,12 @@ export const api = {
   plays: () => request<Play[]>("GET", "/plays"),
   addPlay: (play: NewPlay) => request<Play>("POST", "/plays", play),
   deletePlay: (id: number) => request<void>("DELETE", `/plays/${id}`),
+
+  stats: ({ game_id, since }: StatsFilter) => {
+    const q = new URLSearchParams();
+    if (game_id !== undefined) q.set("game_id", String(game_id));
+    if (since) q.set("since", since);
+    const qs = q.toString();
+    return request<Stats>("GET", `/stats${qs ? `?${qs}` : ""}`);
+  },
 };
