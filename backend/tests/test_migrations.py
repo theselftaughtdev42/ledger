@@ -141,3 +141,20 @@ def test_existing_results_get_rank_and_won(tmp_path):
         rows = c.execute(text("SELECT player_id, rank, won FROM results ORDER BY player_id")).all()
     assert [tuple(r) for r in rows] == [(1, 1, True), (2, 1, True), (3, 3, False)]
     assert _diff(engine) == []
+
+
+def test_existing_players_keep_their_colour(tmp_path):
+    engine = _pre_alembic_engine(tmp_path / "v1.db")
+    names = [f"P{i}" for i in range(10)]
+    with engine.begin() as c:
+        for n in names:
+            c.execute(text("INSERT INTO players (name) VALUES (:n)"), {"n": n})
+        c.execute(text("DELETE FROM players WHERE name = 'P1'"))  # a gap in the ids
+
+    migrate(engine)
+
+    with engine.connect() as c:
+        colors = c.execute(text("SELECT color FROM players ORDER BY id")).scalars().all()
+    # Same as the old order-based palette for the first 8, then new colours.
+    assert colors == ["#FF8A5B", "#5BC0EB", "#9BE564", "#FFE27A", "#F7A1D3", "#B79CFF", "#7FE3D0", "#FFB86B", "#FF6F91"]
+    assert _diff(engine) == []

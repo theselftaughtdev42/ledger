@@ -2,6 +2,8 @@ from datetime import date
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from .colors import HEXES
+
 
 class NameIn(BaseModel):
     name: str = Field(min_length=1, max_length=50)
@@ -19,9 +21,37 @@ class PlayerIn(NameIn):
     pass
 
 
+class PlayerUpdate(BaseModel):
+    """Rename and/or recolour; leave a field out to keep it."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=50)
+    color: str | None = None
+
+    @field_validator("name")
+    @classmethod
+    def strip(cls, v: str | None) -> str | None:
+        return None if v is None else NameIn.strip(v)
+
+    @field_validator("color")
+    @classmethod
+    def in_palette(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        v = v.upper()
+        if v not in HEXES:
+            raise ValueError("Pick one of the palette colours")
+        return v
+
+
 class PlayerOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
+    name: str
+    color: str | None
+
+
+class ColorOut(BaseModel):
+    hex: str
     name: str
 
 

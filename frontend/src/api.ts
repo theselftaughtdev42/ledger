@@ -1,5 +1,7 @@
 export type Me = { username: string; is_admin: boolean };
-export type Player = { id: number; name: string };
+/** color: "#RRGGBB", null only if every palette colour was taken when they were added. */
+export type Player = { id: number; name: string; color: string | null };
+export type PlayerColor = { hex: string; name: string };
 export type Game = { id: number; name: string; scoring_type: string };
 export type ScoringType = { key: string; label: string; description: string; entry: "scores" | "winners" };
 export type Result = {
@@ -60,7 +62,9 @@ export const api = {
 
   players: () => request<Player[]>("GET", "/players"),
   addPlayer: (name: string) => request<Player>("POST", "/players", { name }),
-  renamePlayer: (id: number, name: string) => request<Player>("PUT", `/players/${id}`, { name }),
+  updatePlayer: (id: number, changes: { name?: string; color?: string }) =>
+    request<Player>("PATCH", `/players/${id}`, changes),
+  playerColors: () => request<PlayerColor[]>("GET", "/player-colors"),
   deletePlayer: (id: number) => request<void>("DELETE", `/players/${id}`),
 
   games: () => request<Game[]>("GET", "/games"),

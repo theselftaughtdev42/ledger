@@ -1,5 +1,5 @@
-import { FormEvent, useState } from "react";
-import { api, Game, Player, ScoringType } from "../api";
+import { FormEvent, useEffect, useRef, useState } from "react";
+import { api, Game, Player, PlayerColor, ScoringType } from "../api";
 import { colorFor } from "../colors";
 import { useData } from "../useData";
 
@@ -61,6 +61,8 @@ function Players({ players, reload }: { players: Player[]; reload: () => void })
   const [draft, setDraft] = useState("");
   const [confirming, setConfirming] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [coloring, setColoring] = useState<Player | null>(null);
+  const palette = useData(api.playerColors);
 
   async function run(fn: () => Promise<unknown>) {
     try {
@@ -78,13 +80,23 @@ function Players({ players, reload }: { players: Player[]; reload: () => void })
     <div className="stack-12">
       <AddForm placeholder="New player name" label="player" onAdd={async (n) => { await api.addPlayer(n); reload(); }} />
       {error && <p className="error">{error}</p>}
+      {palette.error && <p className="error">Couldn't load the colours, so they can't be changed right now: {palette.error}</p>}
       {!players.length && <p className="muted">No players yet. Add the six of you above.</p>}
       <div className="grid-list">
         {players.map((p) => (
           <div key={p.id} className="list-row">
-            <span className="dot big" style={{ background: colorFor(p.id, players) }} />
+            <button
+              type="button"
+              className="swatch-button"
+              aria-label={`Change ${p.name}'s colour`}
+              disabled={!palette.data}
+              title={palette.error ? `Colours unavailable: ${palette.error}` : "Change colour"}
+              onClick={() => setColoring(p)}
+            >
+              <span className="dot big" style={{ background: colorFor(p.id, players) }} />
+            </button>
             {editing === p.id ? (
-              <form className="inline-edit" onSubmit={(e) => { e.preventDefault(); run(() => api.renamePlayer(p.id, draft)); }}>
+              <form className="inline-edit" onSubmit={(e) => { e.preventDefault(); run(() => api.updatePlayer(p.id, { name: draft })); }}>
                 <input id={`edit-${p.id}`} aria-label="Player name" value={draft} autoFocus onChange={(e) => setDraft(e.target.value)} />
                 <button type="submit" className="link">Save</button>
                 <button type="button" className="link muted" onClick={() => setEditing(null)}>Cancel</button>
@@ -105,6 +117,98 @@ function Players({ players, reload }: { players: Player[]; reload: () => void })
           </div>
         ))}
       </div>
+      {coloring && palette.data && (
+        <ColorSheet
+          player={coloring}
+          players={players}
+          palette={palette.data}
+          onClose={() => setColoring(null)}
+          onDone={() => { setColoring(null); reload(); }}
+          onConflict={reload}
+        />
+      )}
+    </div>
+  );
+}
+
+// Shared by both sheets: Escape closes, and focus goes back to what opened it.
+function useSheet(onClose: () => void) {
+  const ref = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    const pick = (sel: string) => ref.current?.querySelector<HTMLElement>(sel);
+    (pick("input:checked") ?? pick("input:not(:disabled)"))?.focus();
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      opener?.focus();
+    };
+  }, []);
+  return ref;
+}
+
+function ColorSheet({ player, players, palette, onClose, onDone, onConflict }: {
+  player: Player;
+  players: Player[];
+  palette: PlayerColor[];
+  onClose: () => void;
+  onDone: () => void;
+  onConflict: () => void;
+}) {
+  const [color, setColor] = useState(player.color);
+  const [error, setError] = useState<string | null>(null);
+  const ref = useSheet(onClose);
+  const owner = (hex: string) => players.find((p) => p.id !== player.id && p.color === hex);
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (!color || color === player.color) return onClose();
+    try {
+      await api.updatePlayer(player.id, { color });
+      onDone();
+    } catch (err) {
+      setError((err as Error).message);
+      onConflict(); // refresh who has which colour
+    }
+  }
+
+  return (
+    <div className="sheet-backdrop" onClick={onClose}>
+      <form ref={ref} className="sheet" role="dialog" aria-modal="true" aria-label={`${player.name}'s colour`} onClick={(e) => e.stopPropagation()} onSubmit={save}>
+        <h2 className="panel-title">{player.name}'s colour</h2>
+        <fieldset>
+          <legend className="field-label">Pick a colour. Each player has their own.</legend>
+          <div className="swatch-grid">
+            {palette.map((c) => {
+              const takenBy = owner(c.hex);
+              return (
+                <label key={c.hex} className={`swatch ${color === c.hex ? "selected" : ""} ${takenBy ? "taken" : ""}`}>
+                  <input type="radio" name="color" value={c.hex} checked={color === c.hex} disabled={!!takenBy}
+                    aria-label={takenBy ? `${c.name}, taken by ${takenBy.name}` : c.name}
+                    onChange={() => { setColor(c.hex); setError(null); }}
+                  />
+                  <span className="swatch-chip" style={{ background: c.hex }} aria-hidden="true">
+                    {color === c.hex && (
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M5 12.5l4.5 4.5L19 7.5" />
+                      </svg>
+                    )}
+                  </span>
+                  <span className="swatch-name" aria-hidden="true">{takenBy ? takenBy.name : c.name}</span>
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+        <div className="tile player-tile swatch-preview" style={{ background: color ?? undefined }}>{player.name}</div>
+        {error && <p className="error">{error}</p>}
+        <div className="sheet-actions">
+          <span className="grow" />
+          <button type="button" className="link muted" onClick={onClose}>Cancel</button>
+          <button type="submit" className="btn btn-primary">Save</button>
+        </div>
+      </form>
     </div>
   );
 }
@@ -138,6 +242,7 @@ function EditGameSheet({ game, types, onClose, onDone }: { game: Game; types: Sc
   const [type, setType] = useState(game.scoring_type);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const ref = useSheet(onClose);
 
   async function run(fn: () => Promise<unknown>) {
     try {
@@ -153,7 +258,9 @@ function EditGameSheet({ game, types, onClose, onDone }: { game: Game; types: Sc
       <form
         className="sheet"
         role="dialog"
+        aria-modal="true"
         aria-label="Edit game"
+        ref={ref}
         onClick={(e) => e.stopPropagation()}
         onSubmit={(e) => { e.preventDefault(); run(() => api.updateGame(game.id, name, type)); }}
       >
