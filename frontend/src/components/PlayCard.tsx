@@ -13,16 +13,14 @@ export default function PlayCard({
   onDelete: () => void;
 }) {
   const [confirming, setConfirming] = useState(false);
-  const winners = play.results.filter((r) => r.is_winner).map((r) => r.player_name);
   const absent = players.filter((p) => play.absent_player_ids.includes(p.id)).map((p) => p.name);
 
   return (
     <article className="card">
       <div className="card-head">
-        <span className="tag">{play.game_name}</span>
+        <h2 className="card-title">{play.game_name}</h2>
         <span className="muted small">{formatDate(play.played_on)}</span>
       </div>
-      <h2 className="card-title">{winners.length > 1 ? `${winners.join(" & ")} ${play.results.some((r) => r.score !== null) ? "tie!" : "share the win!"}` : `${winners[0]} wins!`}</h2>
       <ol className="scores">
         {play.results.map((r) => (
           <li key={r.player_id} className={r.is_winner ? "win" : ""}>
