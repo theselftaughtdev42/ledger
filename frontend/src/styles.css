@@ -106,10 +106,17 @@ button, input, select { font: inherit; color: inherit; }
   box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 10px;
 }
 .card-head, .card-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.card-head { align-items: baseline; }
+.card-head .card-title { min-width: 0; overflow-wrap: anywhere; }
 .card-title { font-family: var(--font-display); font-weight: 700; font-size: 24px; margin: 0; }
 .scores { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.scores li { display: flex; align-items: center; gap: 8px; }
-.scores li.win { font-weight: 800; }
+.scores li {
+  display: flex; align-items: center; gap: 8px;
+  padding: 4px 10px; margin: 0 -10px; border: 2.5px solid transparent; border-radius: 10px;
+}
+.scores li.win { font-weight: 800; background: var(--highlight); border-color: var(--ink); }
+.scores .name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.crown { width: 1.15em; height: 1em; flex: none; color: var(--ink); }
 .confirm { display: inline-flex; align-items: center; gap: 2px; }
 .empty {
   border: 2.5px dashed var(--faint); border-radius: 18px; padding: 24px; text-align: center;
