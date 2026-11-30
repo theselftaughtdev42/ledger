@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app import auth
 from app import db as db_module
 from app.db import Base, make_engine
 from app.main import app
@@ -20,6 +21,7 @@ def client():
             yield s
 
     app.dependency_overrides[db_module.get_session] = override
+    app.dependency_overrides[auth.current_user] = lambda: auth.User(username="tdawg", is_admin=True)
     with TestClient(app) as c:
         yield c
     app.dependency_overrides.clear()
