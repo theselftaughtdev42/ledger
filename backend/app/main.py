@@ -269,6 +269,10 @@ app.include_router(api)
 # ---------- Frontend (built React app), if present ----------
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+# The page, service worker and manifest point at the current build, so browsers
+# must check for a new version every time instead of guessing from file dates.
+NO_CACHE = {"Cache-Control": "no-cache"}
+REVALIDATE = {"index.html", "sw.js", "manifest.webmanifest"}
 
 if STATIC_DIR.is_dir():
     app.mount("/assets", StaticFiles(directory=STATIC_DIR / "assets"), name="assets")
@@ -279,5 +283,6 @@ if STATIC_DIR.is_dir():
             raise HTTPException(404, "Not found")
         file = STATIC_DIR / path
         if path and file.is_file() and STATIC_DIR in file.resolve().parents:
-            return FileResponse(file)
-        return FileResponse(STATIC_DIR / "index.html")
+            headers = NO_CACHE if path in REVALIDATE else None
+            return FileResponse(file, headers=headers)
+        return FileResponse(STATIC_DIR / "index.html", headers=NO_CACHE)
