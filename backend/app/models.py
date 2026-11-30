@@ -1,6 +1,6 @@
 from datetime import date
 
-from sqlalchemy import Date, ForeignKey, String, UniqueConstraint
+from sqlalchemy import Boolean, Date, ForeignKey, String, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -11,6 +11,9 @@ class Player(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(50), unique=True)
+    # "#RRGGBB" from app.colors.PALETTE, unique per player. Only None when every
+    # palette colour was taken as the player was added.
+    color: Mapped[str | None] = mapped_column(String(7), unique=True)
 
 
 class Game(Base):
@@ -44,7 +47,12 @@ class Result(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     play_id: Mapped[int] = mapped_column(ForeignKey("plays.id", ondelete="CASCADE"))
     player_id: Mapped[int] = mapped_column(ForeignKey("players.id", ondelete="RESTRICT"))
-    score: Mapped[int]
+    # Only for scoring types that have a score (see app.scoring).
+    score: Mapped[int | None]
+    # Worked out from the scoring type when the play is saved, and stored so
+    # stats can query them directly. rank: 1 = first, ties share; None = not placed.
+    rank: Mapped[int | None]
+    won: Mapped[bool] = mapped_column(Boolean, server_default=false())
 
     play: Mapped[Play] = relationship(back_populates="results")
     player: Mapped[Player] = relationship()
