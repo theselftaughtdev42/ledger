@@ -17,7 +17,21 @@ You need [uv](https://docs.astral.sh/uv/) and Node 20+. uv installs Python for y
 make dev    # installs dependencies, then runs the API (:8000) and frontend (:5173)
 ```
 
-Open http://localhost:5173; it forwards `/api` to :8000. Locally you're signed in as an admin called `dev` without an OIDC provider (`LEDGER_DEV_LOGIN_AS=yourname make dev` picks another name). To try real sign-in locally, export the `LEDGER_OIDC_*` variables below with `LEDGER_BASE_URL=http://localhost:5173` instead. Run `make` to list every command. To add a backend dependency, run `uv add <package>` in `backend/`.
+Open http://localhost:5173; it forwards `/api` to :8000. Locally you're signed in as an admin called `dev` without an OIDC provider (`LEDGER_DEV_LOGIN_AS=yourname make dev` picks another name). To try real sign-in locally against your authentik:
+
+1. In the authentik provider, add a second redirect URI: `http://localhost:5173/api/auth/callback`.
+2. Export the sign-in variables (see [Sign-in](#sign-in-oidc)) with `LEDGER_BASE_URL=http://localhost:5173`, then run `make dev`:
+
+   ```bash
+   export LEDGER_OIDC_ISSUER=https://<authentik>/application/o/ledger/
+   export LEDGER_OIDC_CLIENT_ID=... LEDGER_OIDC_CLIENT_SECRET=...
+   export LEDGER_BASE_URL=http://localhost:5173
+   export LEDGER_SESSION_SECRET=$(openssl rand -base64 48)
+   export LEDGER_ADMIN_USERS=<your authentik username>
+   make dev
+   ```
+
+3. To see what a non-admin sees, leave `LEDGER_ADMIN_USERS` empty (or sign in as another authentik user). Run `make` to list every command. To add a backend dependency, run `uv add <package>` in `backend/`.
 
 Data is stored in `backend/ledger.db` (SQLite). Set `LEDGER_DATABASE_URL` to put it somewhere else.
 
