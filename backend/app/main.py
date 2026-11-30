@@ -13,7 +13,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from . import auth, models, schemas
 from .db import engine, get_session, migrate
-from .scoring import SCORING_TYPES
+from .scoring import SCORING_TYPES, ResultError
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -70,7 +70,7 @@ def health(db: DB):
 @api.get("/scoring-types", response_model=list[schemas.ScoringTypeOut])
 def list_scoring_types():
     return [
-        schemas.ScoringTypeOut(key=t.key, label=t.label, description=t.description)
+        schemas.ScoringTypeOut(key=t.key, label=t.label, description=t.description, entry=t.entry)
         for t in SCORING_TYPES.values()
     ]
 
@@ -135,6 +135,10 @@ def create_game(body: schemas.GameIn, db: DB):
 def update_game(game_id: int, body: schemas.GameIn, db: DB):
     _check_scoring_type(body.scoring_type)
     game = _get_or_404(db, models.Game, game_id, "Game")
+    if body.scoring_type != game.scoring_type and db.scalar(
+        select(exists().where(models.Play.game_id == game_id))
+    ):
+        raise HTTPException(409, f"{game.name} has been played, so its scoring type can't change")
     game.name = body.name
     game.scoring_type = body.scoring_type
     _commit_unique(db, "game")
@@ -155,22 +159,21 @@ def delete_game(game_id: int, db: DB):
 
 
 def _play_out(play: models.Play, all_player_ids: list[int]) -> schemas.PlayOut:
-    scoring = SCORING_TYPES[play.game.scoring_type]
-    winners = set(scoring.decide_winners(play.results))
-    ordered = sorted(play.results, key=lambda r: (-r.score, r.player.name.lower()))
-    results = []
-    for r in ordered:
-        # Standard competition ranking: ties share a rank (1, 1, 3...).
-        rank = 1 + sum(1 for o in ordered if o.score > r.score)
-        results.append(
-            schemas.ResultOut(
-                player_id=r.player_id,
-                player_name=r.player.name,
-                score=r.score,
-                rank=rank,
-                is_winner=r.player_id in winners,
-            )
+    # Placed players first (best rank first), then the rest; by name within each.
+    ordered = sorted(
+        play.results,
+        key=lambda r: (r.rank is None, r.rank or 0, not r.won, r.player.name.lower()),
+    )
+    results = [
+        schemas.ResultOut(
+            player_id=r.player_id,
+            player_name=r.player.name,
+            score=r.score,
+            rank=r.rank,
+            is_winner=r.won,
         )
+        for r in ordered
+    ]
     played = {r.player_id for r in play.results}
     return schemas.PlayOut(
         id=play.id,
@@ -207,15 +210,27 @@ def create_play(body: schemas.PlayIn, db: DB):
     game = _get_or_404(db, models.Game, body.game_id, "Game")
     player_ids = [r.player_id for r in body.results]
     if len(set(player_ids)) != len(player_ids):
-        raise HTTPException(422, "Each player can only have one score per game")
+        raise HTTPException(422, "Each player can only appear once per game")
     known = set(db.scalars(select(models.Player.id).where(models.Player.id.in_(player_ids))))
     missing = set(player_ids) - known
     if missing:
         raise HTTPException(422, f"Unknown player id(s): {sorted(missing)}")
+    try:
+        outcomes = SCORING_TYPES[game.scoring_type].resolve(body.results)
+    except ResultError as e:
+        raise HTTPException(422, str(e))
     play = models.Play(
         game=game,
         played_on=body.played_on,
-        results=[models.Result(player_id=r.player_id, score=r.score) for r in body.results],
+        results=[
+            models.Result(
+                player_id=r.player_id,
+                score=r.score,
+                rank=outcomes[r.player_id].rank,
+                won=outcomes[r.player_id].won,
+            )
+            for r in body.results
+        ],
     )
     db.add(play)
     db.commit()

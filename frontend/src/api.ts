@@ -1,12 +1,14 @@
 export type Me = { username: string; is_admin: boolean };
 export type Player = { id: number; name: string };
 export type Game = { id: number; name: string; scoring_type: string };
-export type ScoringType = { key: string; label: string; description: string };
+export type ScoringType = { key: string; label: string; description: string; entry: "scores" | "winners" };
 export type Result = {
   player_id: number;
   player_name: string;
-  score: number;
-  rank: number;
+  /** Null for scoring types without scores. */
+  score: number | null;
+  /** 1 = first, ties share. Null when not placed (e.g. didn't win a "pick the winner" game). */
+  rank: number | null;
   is_winner: boolean;
 };
 export type Play = {
@@ -22,7 +24,7 @@ export type Play = {
 export type NewPlay = {
   game_id: number;
   played_on: string;
-  results: { player_id: number; score: number }[];
+  results: { player_id: number; score?: number; won?: boolean }[];
 };
 
 /** Called when the server says the session has ended, so the app can show the landing page. */

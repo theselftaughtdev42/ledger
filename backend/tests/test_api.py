@@ -55,7 +55,8 @@ def test_player_crud(client):
 
 def test_game_crud_and_scoring_types(client):
     types = client.get("/api/scoring-types").json()
-    assert [t["key"] for t in types] == ["highest_score"]
+    assert [t["key"] for t in types] == ["highest_score", "lowest_score", "pick_winner"]
+    assert [t["entry"] for t in types] == ["scores", "scores", "winners"]
 
     r = client.post("/api/games", json={"name": "Skull King"})
     assert r.status_code == 201
@@ -169,3 +170,52 @@ def test_health(client):
     r = client.get("/api/health")
     assert r.status_code == 200
     assert r.json() == {"status": "ok"}
+
+
+def _play(client, gid, results):
+    return client.post("/api/plays", json={"game_id": gid, "played_on": "2026-11-28", "results": results})
+
+
+def _summary(play):
+    return [(r["player_name"], r["score"], r["rank"], r["is_winner"]) for r in play["results"]]
+
+
+def test_lowest_score_wins(client):
+    a, b, c = add_players(client, "A", "B", "C")
+    gid = client.post("/api/games", json={"name": "Skyjo", "scoring_type": "lowest_score"}).json()["id"]
+    r = _play(client, gid, [{"player_id": a, "score": 40}, {"player_id": b, "score": -3}, {"player_id": c, "score": 40}])
+    assert r.status_code == 201
+    assert _summary(r.json()) == [("B", -3, 1, True), ("A", 40, 2, False), ("C", 40, 2, False)]
+
+    missing = _play(client, gid, [{"player_id": a, "score": 4}, {"player_id": b}])
+    assert missing.status_code == 422
+
+
+def test_pick_the_winner(client):
+    a, b, c = add_players(client, "Cat", "Ann", "Bo")
+    gid = client.post("/api/games", json={"name": "Risk", "scoring_type": "pick_winner"}).json()["id"]
+    r = _play(client, gid, [{"player_id": a}, {"player_id": b}, {"player_id": c, "won": True}])
+    assert r.status_code == 201
+    assert _summary(r.json()) == [("Bo", None, 1, True), ("Ann", None, None, False), ("Cat", None, None, False)]
+
+    shared = _play(client, gid, [{"player_id": a, "won": True}, {"player_id": b, "won": True}, {"player_id": c}])
+    assert shared.status_code == 201 and set(shared.json()["winner_ids"]) == {a, b}
+
+    nobody = _play(client, gid, [{"player_id": a}, {"player_id": b}])
+    assert nobody.status_code == 422 and nobody.json()["detail"] == "Pick who won"
+    everybody = _play(client, gid, [{"player_id": a, "won": True}, {"player_id": b, "won": True}])
+    assert everybody.status_code == 422
+    scored = _play(client, gid, [{"player_id": a, "won": True, "score": 3}, {"player_id": b}])
+    assert scored.status_code == 422
+
+
+def test_scoring_type_is_fixed_once_played(client):
+    a, b = add_players(client, "A", "B")
+    gid = add_skull_king(client)
+    assert client.put(f"/api/games/{gid}", json={"name": "Skull King", "scoring_type": "lowest_score"}).status_code == 200
+    assert client.put(f"/api/games/{gid}", json={"name": "Skull King", "scoring_type": "highest_score"}).status_code == 200
+    _play(client, gid, [{"player_id": a, "score": 1}, {"player_id": b, "score": 2}])
+    r = client.put(f"/api/games/{gid}", json={"name": "Skull King", "scoring_type": "pick_winner"})
+    assert r.status_code == 409
+    # Renaming is still fine.
+    assert client.put(f"/api/games/{gid}", json={"name": "Skull King 2", "scoring_type": "highest_score"}).status_code == 200

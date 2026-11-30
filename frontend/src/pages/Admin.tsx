@@ -173,12 +173,6 @@ function EditGameSheet({ game, types, onClose, onDone }: { game: Game; types: Sc
               </span>
             </label>
           ))}
-          <div className="choice disabled">
-            <span className="stack-4">
-              <strong>Single winner</strong>
-              <span className="small">Just pick who won. Coming later.</span>
-            </span>
-          </div>
         </fieldset>
         {error && <p className="error">{error}</p>}
         <div className="sheet-actions">

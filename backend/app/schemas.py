@@ -41,6 +41,7 @@ class ScoringTypeOut(BaseModel):
     key: str
     label: str
     description: str
+    entry: str
 
 
 # Scores must fit in a SQLite integer; nobody scores a billion at Skull King.
@@ -49,7 +50,9 @@ MAX_SCORE = 1_000_000_000
 
 class ResultIn(BaseModel):
     player_id: int
-    score: int = Field(ge=-MAX_SCORE, le=MAX_SCORE)
+    score: int | None = Field(default=None, ge=-MAX_SCORE, le=MAX_SCORE)
+    # For scoring types without scores, whether this player won.
+    won: bool = False
 
 
 class PlayIn(BaseModel):
@@ -61,8 +64,8 @@ class PlayIn(BaseModel):
 class ResultOut(BaseModel):
     player_id: int
     player_name: str
-    score: int
-    rank: int
+    score: int | None
+    rank: int | None
     is_winner: bool
 
 
