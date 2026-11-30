@@ -14,34 +14,28 @@ There's no login yet: anyone with the link can edit.
 You need Python 3.12+ and Node 20+.
 
 ```bash
-# API (http://localhost:8000)
-cd backend
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements-dev.txt
-uvicorn app.main:app --reload
-
-# Frontend with hot reload (http://localhost:5173, forwards /api to :8000)
-cd frontend
-npm install
-npm run dev
+make dev    # installs dependencies, then runs the API (:8000) and frontend (:5173)
 ```
+
+Open http://localhost:5173; it forwards `/api` to :8000. Run `make` to list every command. The virtualenv uses `python3.13`; for another version, use e.g. `make dev PYTHON=python3.12`.
 
 Data is stored in `backend/ledger.db` (SQLite). Set `LEDGER_DATABASE_URL` to put it somewhere else.
 
 ## Tests
 
 ```bash
-cd backend && pytest      # API tests
-cd frontend && npm run typecheck
+make test        # API tests
+make typecheck   # frontend types
+make check       # both
 ```
 
 ## Deploy
 
-`npm run build` puts the built frontend in `backend/static`, and FastAPI serves it alongside the API, so the whole app is one process. The `Dockerfile` does both steps:
+`make build` puts the built frontend in `backend/static`, and FastAPI serves it alongside the API, so the whole app is one process. The `Dockerfile` does both steps:
 
 ```bash
-docker build -t ledger .
-docker run -p 8000:8000 -v ledger-data:/data ledger
+make docker-build
+make docker-run   # builds, then runs on :8000
 ```
 
 Keep `/data` on a persistent volume: that's where the SQLite database lives.
