@@ -8,7 +8,7 @@ The code is the source of truth for Ledger's UI. There's no Figma file, and the 
 
 To see it all, run `make design`. It opens **`frontend/design-system.html`** on the Vite dev server (http://localhost:5173/design-system.html), without needing the API. That page reads `tokens.css` and `styles.css` when it loads and renders the app's real components with demo data, so it always matches the code. It's for local development only and isn't part of the production build.
 
-The look is **Game box**: a lilac table, white cards with chunky ink outlines, hard offset shadows that are never blurred, one colour per player, and the winner in yellow.
+The look is **Game box**: a lilac table, white cards with chunky ink outlines, hard offset shadows that are never blurred, one colour per player, and the winner in gold.
 
 ## Rules
 
@@ -20,7 +20,7 @@ The look is **Game box**: a lilac table, white cards with chunky ink outlines, h
 
 ## Using the tokens
 
-**Colour.** Ink (`--ink`) is for all text, outlines and shadows. Coral (`--primary`) is the single main action on a screen. Green (`--green`) is for adding things in Admin. `--danger` is for deleting and for negative scores. Winner yellow (`--highlight`) means "won" or "picked". Use it for nothing else, so the winner highlight keeps standing out.
+**Colour.** Ink (`--ink`) is for all text, outlines and shadows. Coral (`--primary`) is the single main action on a screen. Green (`--green`) is for adding things in Admin. `--danger` is for deleting and for negative scores. Winner gold (`--highlight`) means "won" or "picked". Use it for nothing else, so the winner highlight keeps standing out. It is deliberately deeper than the yellow player colour, and `test_design_tokens.py` fails if it ever matches a player colour.
 
 **Player colours.** Each player has one colour, picked in Admin > Players, and no two players share a colour. The server owns the palette and serves it from `/api/player-colors`. Components get a player's colour with `colorFor(playerId, players)` from `colors.ts` and set it inline. A player without a colour shows as white. The `--player-*` tokens are a copy for CSS, and `backend/tests/test_design_tokens.py` fails if the copy drifts. To add a colour, change `colors.py` and `tokens.css` together.
 
@@ -49,9 +49,9 @@ The look is **Game box**: a lilac table, white cards with chunky ink outlines, h
 A delete always asks first: the first tap swaps the button for "Yes, delete" and "No".
 
 ### Selection: tiles, chips and choices
-- `.tile` in a `.tile-grid` is a big tap target. Use `.game-tile` to pick a game (it turns yellow when picked). Use `.player-tile` to pick who played: it fills with the player's colour when they're playing, and goes dashed when they're sitting out. Selection is set with `aria-pressed`.
-- `.chip` is a filter. It turns yellow when picked.
-- `.choice` is a radio row in a sheet. `.selected` turns it yellow. `.disabled` makes it dashed.
+- `.tile` in a `.tile-grid` is a big tap target. Use `.game-tile` to pick a game (it turns gold when picked). Use `.player-tile` to pick who played: it fills with the player's colour when they're playing, and goes dashed when they're sitting out. Selection is set with `aria-pressed`.
+- `.chip` is a filter. It turns gold when picked.
+- `.choice` is a radio row in a sheet. `.selected` turns it gold. `.disabled` makes it dashed.
 
 ### Filters
 Stats has a `.filters` row: a `.period` select, a `.filter-divider`, then `.chips` for the game. On a phone the chips scroll sideways. From 900px they wrap. Filters are kept in the URL, so a filtered view can be shared.
@@ -60,15 +60,15 @@ Stats has a `.filters` row: a `.period` select, a `.filter-divider`, then `.chip
 Ledger's modals are sheets: a `.sheet-backdrop` holding a `.sheet` with `role="dialog"` and `aria-modal="true"`. On a phone the sheet sits at the bottom of the screen. From 900px it's centred. Actions go in `.sheet-actions`, with the primary button last. Use the `useSheet` hook in `useSheet.ts` for any new sheet. It closes the sheet on Escape, puts focus in the sheet, and returns focus to the button that opened it. Close it on a backdrop tap with an `onClick` on `.sheet-backdrop`, and stop clicks inside the sheet from reaching it.
 
 ### Crown highlight (winners)
-Winners look the same everywhere: yellow plus the `<Crown />` icon (from `components/PlayCard.tsx`).
+Winners look the same everywhere: gold plus the `<Crown />` icon (from `components/PlayCard.tsx`).
 - In a `.scores` list, a winning row gets `.win` and the crown goes after the name. Ties share the win, so several rows can be `.win`.
 - The crown already has `aria-label="Winner"`, so don't add another label next to it.
-- `.winner-screen` is the big version: a yellow hero panel, the winner's colour in a round `.trophy`, and the full ranking in a white card. A yellow player's trophy is drawn white so it stays visible (`WINNER_YELLOW` in `tokens.ts`, checked by `test_design_tokens.py`).
+- `.winner-screen` is the big version: a gold hero panel, the winner's colour in a round `.trophy`, and the full ranking in a white card.
 - Stats puts the crown next to whoever has the most wins.
 
 ### Small pieces
 - `.dot` is a player's colour, always outlined. `.dot.big` is the larger version.
-- `.tag` is a small yellow label.
+- `.tag` is a small gold label.
 - `.stepper` shows the steps in Log a game.
 - `.field` is a label above an input.
 - `.muted`, `.small`, `.neg`, `.error` and `.visually-hidden` are text helpers.
