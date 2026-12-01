@@ -108,3 +108,28 @@ class PlayOut(BaseModel):
     results: list[ResultOut]
     winner_ids: list[int]
     absent_player_ids: list[int]
+
+
+class WinsRow(BaseModel):
+    player_id: int
+    name: str
+    color: str | None
+    wins: int
+    played: int
+
+
+class GamePlays(BaseModel):
+    game_id: int
+    name: str
+    plays: int
+
+
+class StatsOut(BaseModel):
+    """Every stats tile, worked out for the same filters."""
+
+    # Games played that match the filters.
+    plays: int
+    # Games that have been played in the period (ignores the game filter), to filter by.
+    games: list[GamePlays]
+    # Everyone who played at least once: most wins first. A shared win counts for each winner.
+    total_wins: list[WinsRow]
