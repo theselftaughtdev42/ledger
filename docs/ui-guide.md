@@ -22,7 +22,7 @@ The look is **Game box**: a lilac table, white cards with chunky ink outlines, h
 
 **Colour.** Ink (`--ink`) is for all text, outlines and shadows. Coral (`--primary`) is the single main action on a screen. Green (`--green`) is for adding things in Admin. `--danger` is for deleting and for negative scores. Winner yellow (`--highlight`) means "won" or "picked". Use it for nothing else, so the winner highlight keeps standing out.
 
-**Player colours.** Each player has one colour, picked in Admin > Players, and no two players share a colour. The server owns the palette and serves it from `/api/player-colors`. Components get a player's colour with `colorFor(playerId, players)` from `colors.ts` and set it inline. A player without a colour shows as white. The `--player-*` tokens are a copy for CSS, and `backend/tests/test_design_tokens.py` fails if the copy drifts. To add a colour, change `colors.py` and `tokens.css` together. Never add a yellow: yellow is the winner highlight, and a test checks that no player colour matches it.
+**Player colours.** Each player has one colour, picked in Admin > Players, and no two players share a colour. The server owns the palette and serves it from `/api/player-colors`. Components get a player's colour with `colorFor(playerId, players)` from `colors.ts` and set it inline. A player without a colour shows as white. The `--player-*` tokens are a copy for CSS, and `backend/tests/test_design_tokens.py` fails if the copy drifts. To add a colour, change `colors.py` and `tokens.css` together.
 
 **Type.** Use `--font-display` for headings, card titles, game tiles and big numbers. Use `--font-body` for everything else. Buttons, names and labels are `--weight-heavy`. Scores use tabular numbers so columns line up.
 
@@ -63,7 +63,7 @@ Ledger's modals are sheets: a `.sheet-backdrop` holding a `.sheet` with `role="d
 Winners look the same everywhere: yellow plus the `<Crown />` icon (from `components/PlayCard.tsx`).
 - In a `.scores` list, a winning row gets `.win` and the crown goes after the name. Ties share the win, so several rows can be `.win`.
 - The crown already has `aria-label="Winner"`, so don't add another label next to it.
-- `.winner-screen` is the big version: a yellow hero panel, the winner's colour in a round `.trophy`, and the full ranking in a white card.
+- `.winner-screen` is the big version: a yellow hero panel, the winner's colour in a round `.trophy`, and the full ranking in a white card. A yellow player's trophy is drawn white so it stays visible (`WINNER_YELLOW` in `tokens.ts`, checked by `test_design_tokens.py`).
 - Stats puts the crown next to whoever has the most wins.
 
 ### Small pieces

@@ -2,7 +2,7 @@ import type { RefObject } from "react";
 import { Link } from "react-router-dom";
 import type { Play, Player } from "../api";
 import { colorFor } from "../colors";
-import { NO_PLAYER_COLOR } from "../tokens";
+import { NO_PLAYER_COLOR, WINNER_YELLOW } from "../tokens";
 import { formatDate } from "../dates";
 
 const fmt = (n: number) => (n < 0 ? `−${Math.abs(n)}` : String(n));
@@ -29,7 +29,7 @@ export default function WinnerScreen({
       <p className="winner-meta">
         {play.game_name} · {formatDate(play.played_on)}
       </p>
-      <div className="trophy" style={{ background: trophy }}>
+      <div className="trophy" style={{ background: trophy.toUpperCase() === WINNER_YELLOW ? NO_PLAYER_COLOR : trophy }}>
         <svg aria-hidden="true" width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round">
           <path d="M3 18h18M4 18l-1-10 5 4 4-7 4 7 5-4-1 10" />
         </svg>

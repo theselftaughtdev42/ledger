@@ -1,12 +1,11 @@
 """Player colours: a fixed palette, so every colour reads well with ink text
-on the lilac background. Two players never share a colour. No player is yellow:
-yellow is reserved for the winner highlight (--highlight in tokens.css)."""
+on the lilac background. Two players never share a colour."""
 
 PALETTE: list[tuple[str, str]] = [
     ("#FF8A5B", "Coral"),
     ("#5BC0EB", "Sky"),
     ("#9BE564", "Green"),
-    ("#E58BF0", "Orchid"),
+    ("#FFE27A", "Yellow"),
     ("#F7A1D3", "Pink"),
     ("#B79CFF", "Purple"),
     ("#7FE3D0", "Mint"),
