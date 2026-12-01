@@ -101,6 +101,7 @@ button, input, select { font: inherit; color: inherit; }
 .scores .name { display: inline-flex; align-items: center; gap: var(--space-1-5); min-width: 0; overflow-wrap: anywhere; }
 .crown { width: 1.15em; height: 1em; flex: none; color: var(--ink); }
 .crown path { fill: var(--surface); }
+.wins .crown path { fill: var(--highlight); } /* Stats: a gold crown on the white tile; winning rows keep a white one, since they are gold */
 .confirm { display: inline-flex; align-items: center; gap: var(--space-0-5); }
 .empty {
   border: var(--border-width) dashed var(--faint); border-radius: var(--radius-card); padding: var(--space-6); text-align: center;
