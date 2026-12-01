@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Play, Player } from "../api";
 import PlayCard, { Crown } from "../components/PlayCard";
 import WinnerScreen from "../log/WinnerScreen";
+import { useSheet } from "../useSheet";
 import stylesCss from "../styles.css?raw";
 import tokensCss from "../tokens.css?raw";
 import { parseClasses, parseTokens, type Token } from "./parse";
@@ -92,6 +93,18 @@ function Tokens() {
         </div>
       ))}
     </section>
+  );
+}
+
+// The real modal uses the app's useSheet hook, so Escape and focus behave as they do in Admin.
+function DemoSheet({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  const ref = useSheet(onClose);
+  return (
+    <div className="sheet-backdrop" onClick={onClose}>
+      <form ref={ref} className="sheet" role="dialog" aria-modal="true" aria-label="Edit game" onClick={(e) => e.stopPropagation()} onSubmit={(e) => e.preventDefault()}>
+        {children}
+      </form>
+    </div>
   );
 }
 
@@ -231,13 +244,7 @@ function Components() {
       <div className="ds-sheet">
         <form className="sheet" onSubmit={(e) => e.preventDefault()}>{sheetBody}</form>
       </div>
-      {sheetOpen && (
-        <div className="sheet-backdrop" onClick={() => setSheetOpen(false)}>
-          <form className="sheet" role="dialog" aria-modal="true" aria-label="Edit game" onClick={(e) => e.stopPropagation()} onSubmit={(e) => e.preventDefault()}>
-            {sheetBody}
-          </form>
-        </div>
-      )}
+      {sheetOpen && <DemoSheet onClose={() => setSheetOpen(false)}>{sheetBody}</DemoSheet>}
 
       <h3>Colour picker</h3>
       <div className="swatch-grid" style={{ maxWidth: 520 }}>

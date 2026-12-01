@@ -26,7 +26,7 @@ The look is **Game box**: a lilac table, white cards with chunky ink outlines, h
 
 **Type.** Use `--font-display` for headings, card titles, game tiles and big numbers. Use `--font-body` for everything else. Buttons, names and labels are `--weight-heavy`. Scores use tabular numbers so columns line up.
 
-**Spacing.** The scale counts 4px steps, so `--space-4` is 16px. For new work, prefer whole steps. Half steps exist for tight spots next to thick outlines. For a negative margin, use `calc(-1 * var(--space-…))`. Nothing you can tap is smaller than `--tap`.
+**Spacing.** The number in a spacing token counts base units (the unit is in `tokens.css`), so `--space-4` is four units. For new work, prefer whole steps. Half steps exist for tight spots next to thick outlines. For a negative margin, use `calc(-1 * var(--space-…))`. Nothing you can tap is smaller than `--tap`.
 
 **Borders.** Outlines are always ink. Anything that sits on the page (cards, buttons, inputs, tiles, sheets) uses `--border`. Small things (dots, tags, chips, bars) use `--border-thin`. A thick border marks the selected tile or swatch. A dashed `--faint` border means "empty" or "not taking part".
 
@@ -57,13 +57,13 @@ A delete always asks first: the first tap swaps the button for "Yes, delete" and
 Stats has a `.filters` row: a `.period` select, a `.filter-divider`, then `.chips` for the game. On a phone the chips scroll sideways. From 900px they wrap. Filters are kept in the URL, so a filtered view can be shared.
 
 ### Modals (sheets)
-Ledger's modals are sheets: a `.sheet-backdrop` holding a `.sheet` with `role="dialog"` and `aria-modal="true"`. On a phone the sheet sits at the bottom of the screen. From 900px it's centred. Actions go in `.sheet-actions`, with the primary button last. Use the `useSheet` hook in `Admin.tsx` for any new sheet. It closes the sheet on Escape and on a backdrop tap, puts focus in the sheet, and returns focus to the button that opened it.
+Ledger's modals are sheets: a `.sheet-backdrop` holding a `.sheet` with `role="dialog"` and `aria-modal="true"`. On a phone the sheet sits at the bottom of the screen. From 900px it's centred. Actions go in `.sheet-actions`, with the primary button last. Use the `useSheet` hook in `useSheet.ts` for any new sheet. It closes the sheet on Escape, puts focus in the sheet, and returns focus to the button that opened it. Close it on a backdrop tap with an `onClick` on `.sheet-backdrop`, and stop clicks inside the sheet from reaching it.
 
 ### Crown highlight (winners)
 Winners look the same everywhere: yellow plus the `<Crown />` icon (from `components/PlayCard.tsx`).
 - In a `.scores` list, a winning row gets `.win` and the crown goes after the name. Ties share the win, so several rows can be `.win`.
 - The crown already has `aria-label="Winner"`, so don't add another label next to it.
-- `.winner-screen` is the big version: a yellow hero panel, the winner's colour in a round `.trophy`, and the full ranking in a white card. A yellow player's trophy is drawn white so it stays visible (`WINNER_YELLOW` in `tokens.ts`).
+- `.winner-screen` is the big version: a yellow hero panel, the winner's colour in a round `.trophy`, and the full ranking in a white card. A yellow player's trophy is drawn white so it stays visible (`WINNER_YELLOW` in `tokens.ts`, checked by `test_design_tokens.py`).
 - Stats puts the crown next to whoever has the most wins.
 
 ### Small pieces
