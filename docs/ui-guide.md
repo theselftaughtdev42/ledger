@@ -64,7 +64,7 @@ Winners look the same everywhere: gold plus the `<Crown />` icon (from `componen
 - In a `.scores` list, a winning row gets `.win` and the crown goes after the name. Ties share the win, so several rows can be `.win`.
 - The crown already has `aria-label="Winner"`, so don't add another label next to it.
 - `.winner-screen` is the big version: a gold hero panel, the winner's colour in a round `.trophy`, and the full ranking in a white card.
-- Stats puts the crown next to whoever has the most wins.
+- Stats puts the crown next to whoever has the most wins. There the crown is filled gold (on a winning row it stays white, so it shows against the gold).
 
 ### Small pieces
 - `.dot` is a player's colour, always outlined. `.dot.big` is the larger version.
