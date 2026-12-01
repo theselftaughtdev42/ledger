@@ -1,7 +1,8 @@
 /*
  * Ledger design tokens: the one place for colours, type, spacing, radii, borders and shadows.
  * The "Game box" look: lilac table, chunky ink outlines, hard offset shadows, one colour per player.
- * styles.css only uses these variables. See docs/ui-guide.md before adding a new one.
+ * This file is the single source of truth for every value. Never hard-code one elsewhere.
+ * How to use these tokens, and the components built from them: docs/ui-guide.md.
  */
 :root {
   /* ---- Colour ---- */
