@@ -295,8 +295,9 @@ fieldset { border: 0; margin: 0; padding: 0; }
   .stats-head { flex-direction: row; align-items: center; gap: 24px; }
   .stats-title { font-size: 34px; }
   .chips { flex-wrap: wrap; overflow: visible; padding: 0; }
-  .stats-grid { grid-template-columns: repeat(3, 1fr); }
-  .stat-tile-wide { grid-column: span 2; padding: 22px; gap: 14px; }
+  /* One tile for now, so the page is a centred column. Widen it into a grid as more stats arrive. */
+  .stats { max-width: 860px; margin: 0 auto; }
+  .stat-tile-wide { padding: 22px; gap: 14px; }
   .wins-track { height: 24px; }
 }
 @media (prefers-reduced-motion: reduce) {
