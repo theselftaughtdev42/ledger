@@ -15,7 +15,7 @@
   --line: #cbc6ea;        /* quiet dividers */
   --track: #e4e1f7;       /* empty part of a bar */
   --primary: #ff8a5b;     /* coral: the main action on a screen */
-  --highlight: #f5b82e;   /* winner gold: winners, selection, tags. Deeper than --player-yellow so a yellow player stands out on it */
+  --highlight: #f5b82e;   /* winner gold: winners, selection, tags. Deeper than --player-yellow so a yellow player stands out on it. Also the logo and app icon background */
   --green: #9be564;       /* add / create actions */
   --link: #3b2fbf;        /* text links and focus rings */
   --danger: #c0291b;      /* delete, negative scores */

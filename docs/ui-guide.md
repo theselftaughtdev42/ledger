@@ -16,7 +16,7 @@ The look is **Game box**: a lilac table, white cards with chunky ink outlines, h
 2. **Fixed component sizes stay next to the component.** For example the swatch and trophy sizes, max widths, and the 900px breakpoint. They're used once, so a token would only add a lookup.
 3. **Reuse a component class before making a new one.** The components are listed below. When you add one, add an example to `frontend/src/design-system/DesignSystem.tsx`. The page's Coverage section lists any class it doesn't show yet.
 4. **Check phone and desktop.** Ledger is phone first, with one breakpoint at 900px. A UI pull request shows screenshots at phone width (390px) and desktop width (1280px), and shows before and after when something changes.
-5. **Some files can't use tokens.** `public/offline.html`, `index.html` (`theme-color`) and `manifest.webmanifest` can't load the app's CSS, so they repeat a few colours by hand. If you change one of those tokens, change these files too.
+5. **Some files can't use tokens.** `public/offline.html`, `index.html` (`theme-color`) and `manifest.webmanifest` can't load the app's CSS, so they repeat a few colours by hand. The logo and app icons (`logo.svg`, `favicon.svg`, `apple-touch-icon.png` and `icons/*.png` in `public/`) use the winner gold (`--highlight`) as their background. If you change one of those tokens, change these files too.
 
 ## Using the tokens
 
