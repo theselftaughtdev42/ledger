@@ -25,11 +25,12 @@
    * Player colours. The server owns this list (backend/app/colors.py), sends it from
    * /api/player-colors, and stores each player's pick, so components get the hex from the API.
    * These copies are for reference and new CSS; a backend test keeps them in step.
+   * None is yellow: that's the winner highlight, and a yellow player would vanish against it.
    */
   --player-coral: #FF8A5B;
   --player-sky: #5BC0EB;
   --player-green: #9BE564;
-  --player-yellow: #FFE27A;
+  --player-orchid: #E58BF0;
   --player-pink: #F7A1D3;
   --player-purple: #B79CFF;
   --player-mint: #7FE3D0;

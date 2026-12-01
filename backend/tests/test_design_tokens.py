@@ -16,10 +16,9 @@ def test_player_colour_tokens_match_palette():
     assert tokens == [(name.lower(), hex_) for hex_, name in PALETTE]
 
 
-def test_winner_yellow_matches_yellow_player():
-    # WinnerScreen swaps a yellow player's trophy for white; it spots them by this hex.
-    ts = (SRC / "tokens.ts").read_text()
-    match = re.search(r'WINNER_YELLOW = "(#[0-9A-Fa-f]{6})"', ts)
-    assert match, "WINNER_YELLOW not found in tokens.ts"
-    yellow = next(hex_ for hex_, name in PALETTE if name == "Yellow")
-    assert match.group(1).upper() == yellow.upper()
+
+def test_no_player_is_winner_yellow():
+    # Yellow means "won"; a yellow player would clash with the winner highlight (issue #26).
+    css = TOKENS.read_text()
+    highlight = re.search(r"--highlight:\s*(#[0-9A-Fa-f]{6});", css).group(1).upper()
+    assert highlight not in {hex_.upper() for hex_, _ in PALETTE}

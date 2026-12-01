@@ -155,6 +155,7 @@ def test_existing_players_keep_their_colour(tmp_path):
 
     with engine.connect() as c:
         colors = c.execute(text("SELECT color FROM players ORDER BY id")).scalars().all()
-    # Same as the old order-based palette for the first 8, then new colours.
-    assert colors == ["#FF8A5B", "#5BC0EB", "#9BE564", "#FFE27A", "#F7A1D3", "#B79CFF", "#7FE3D0", "#FFB86B", "#FF6F91"]
+    # Same as the old order-based palette for the first 8, then new colours. 0004 turns
+    # the yellow player orchid, since yellow is the winner highlight.
+    assert colors == ["#FF8A5B", "#5BC0EB", "#9BE564", "#E58BF0", "#F7A1D3", "#B79CFF", "#7FE3D0", "#FFB86B", "#FF6F91"]
     assert _diff(engine) == []
