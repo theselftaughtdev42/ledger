@@ -110,7 +110,27 @@ def test_signed_in_player_can_log_games_but_not_use_admin(client, monkeypatch):
     play = {"game_id": gid, "played_on": "2026-11-28", "results": [{"player_id": pid, "score": 10}, {"player_id": pid2, "score": 5}]}
     r = client.post("/api/plays", json=play)
     assert r.status_code == 201
-    assert client.delete(f"/api/plays/{r.json()['id']}").status_code == 204
+    play_id = r.json()["id"]
+    assert client.delete(f"/api/plays/{play_id}").status_code == 403
+    assert len(client.get("/api/plays").json()) == 1
+
+
+def test_only_admins_delete_plays(client, monkeypatch):
+    sign_in(client, monkeypatch, preferred_username="tdawg")
+    pid = client.post("/api/players", json={"name": "Sam"}).json()["id"]
+    pid2 = client.post("/api/players", json={"name": "Kim"}).json()["id"]
+    gid = client.post("/api/games", json={"name": "Skull King"}).json()["id"]
+    play = {"game_id": gid, "played_on": "2026-11-28", "results": [{"player_id": pid, "score": 10}, {"player_id": pid2, "score": 5}]}
+    play_id = client.post("/api/plays", json=play).json()["id"]
+    client.post("/api/auth/logout")
+
+    sign_in(client, monkeypatch, preferred_username="sam", groups=["players"])
+    assert client.delete(f"/api/plays/{play_id}").status_code == 403
+    client.post("/api/auth/logout")
+
+    sign_in(client, monkeypatch, preferred_username="kim", groups=["ledger-admins"])
+    assert client.delete(f"/api/plays/{play_id}").status_code == 204
+    assert client.get("/api/plays").json() == []
 
 
 def test_logout_ends_the_session(client, monkeypatch):
@@ -157,12 +177,22 @@ def test_no_oidc_means_nobody_signs_in():
         app.state.auth = original
 
 
-def test_dev_login():
-    s = auth.load_settings({"LEDGER_DEV_LOGIN_AS": "dev"})
+@pytest.mark.parametrize(
+    "env, admin",
+    [
+        ({}, True),
+        ({"LEDGER_DEV_ADMIN": ""}, True),
+        ({"LEDGER_DEV_ADMIN": "1"}, True),
+        ({"LEDGER_DEV_ADMIN": "0"}, False),
+        ({"LEDGER_DEV_ADMIN": "False"}, False),
+    ],
+)
+def test_dev_login(env, admin):
+    s = auth.load_settings({"LEDGER_DEV_LOGIN_AS": "dev", **env})
     app.state.auth, original = s, app.state.auth
     try:
         with TestClient(app) as c:
-            assert c.get("/api/me").json() == {"username": "dev", "is_admin": True}
+            assert c.get("/api/me").json() == {"username": "dev", "is_admin": admin}
     finally:
         app.state.auth = original
 

@@ -4,6 +4,7 @@ from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Response
+from fastapi import Path as PathParam
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import case, exists, func, select, text
@@ -38,6 +39,8 @@ app.add_middleware(
 DB = Annotated[Session, Depends(get_session)]
 # Largest id SQLite can store.
 MAX_ID = 2**63 - 1
+# An id in a URL path. Anything SQLite can't store is a 422, not a crash.
+ID = Annotated[int, PathParam(ge=1, le=MAX_ID)]
 ADMIN = [Depends(auth.require_admin)]
 
 # Everything under /api needs a signed-in user, except health and sign-in itself.
@@ -104,7 +107,7 @@ def create_player(body: schemas.PlayerIn, db: DB):
 
 
 @api.patch("/players/{player_id}", response_model=schemas.PlayerOut, dependencies=ADMIN)
-def update_player(player_id: int, body: schemas.PlayerUpdate, db: DB):
+def update_player(player_id: ID, body: schemas.PlayerUpdate, db: DB):
     player = _get_or_404(db, models.Player, player_id, "Player")
     if body.color is not None and body.color != player.color:
         owner = db.scalar(select(models.Player).where(models.Player.color == body.color))
@@ -118,7 +121,7 @@ def update_player(player_id: int, body: schemas.PlayerUpdate, db: DB):
 
 
 @api.delete("/players/{player_id}", status_code=204, dependencies=ADMIN)
-def delete_player(player_id: int, db: DB):
+def delete_player(player_id: ID, db: DB):
     player = _get_or_404(db, models.Player, player_id, "Player")
     if db.scalar(select(exists().where(models.Result.player_id == player_id))):
         raise HTTPException(409, f"{player.name} has scores logged, so they can't be deleted")
@@ -150,7 +153,7 @@ def create_game(body: schemas.GameIn, db: DB):
 
 
 @api.put("/games/{game_id}", response_model=schemas.GameOut, dependencies=ADMIN)
-def update_game(game_id: int, body: schemas.GameIn, db: DB):
+def update_game(game_id: ID, body: schemas.GameIn, db: DB):
     _check_scoring_type(body.scoring_type)
     game = _get_or_404(db, models.Game, game_id, "Game")
     if body.scoring_type != game.scoring_type and db.scalar(
@@ -164,7 +167,7 @@ def update_game(game_id: int, body: schemas.GameIn, db: DB):
 
 
 @api.delete("/games/{game_id}", status_code=204, dependencies=ADMIN)
-def delete_game(game_id: int, db: DB):
+def delete_game(game_id: ID, db: DB):
     game = _get_or_404(db, models.Game, game_id, "Game")
     if db.scalar(select(exists().where(models.Play.game_id == game_id))):
         raise HTTPException(409, f"{game.name} has been played, so it can't be deleted")
@@ -256,8 +259,8 @@ def create_play(body: schemas.PlayIn, db: DB):
     return _play_out(play, _all_player_ids(db))
 
 
-@api.delete("/plays/{play_id}", status_code=204)
-def delete_play(play_id: int, db: DB):
+@api.delete("/plays/{play_id}", status_code=204, dependencies=ADMIN)
+def delete_play(play_id: ID, db: DB):
     play = _get_or_404(db, models.Play, play_id, "Game played")
     db.delete(play)
     db.commit()

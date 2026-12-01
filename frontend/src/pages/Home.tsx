@@ -2,11 +2,13 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import PlayCard from "../components/PlayCard";
+import { useMe } from "../me";
 import { useData } from "../useData";
 
 export default function Home() {
   const plays = useData(api.plays);
   const players = useData(api.players);
+  const { is_admin } = useMe();
   const error = plays.error || players.error;
 
   const [removeError, setRemoveError] = useState<string | null>(null);
@@ -34,7 +36,12 @@ export default function Home() {
         plays.data.length ? (
           <div className="cards">
             {plays.data.map((p) => (
-              <PlayCard key={p.id} play={p} players={players.data!} onDelete={() => remove(p.id)} />
+              <PlayCard
+                key={p.id}
+                play={p}
+                players={players.data!}
+                onDelete={is_admin ? () => remove(p.id) : undefined}
+              />
             ))}
           </div>
         ) : (

@@ -175,7 +175,8 @@ function Components() {
       <h3>Cards and the crown highlight</h3>
       <div className="ds-grid">
         <PlayCard play={skullKing} players={players} onDelete={() => {}} />
-        <PlayCard play={tie} players={players} onDelete={() => {}} />
+        {/* No onDelete: how non-admins see a card. */}
+        <PlayCard play={tie} players={players} />
         <section className="card stat-tile">
           <div className="card-head">
             <h2 className="card-title">Total wins</h2>

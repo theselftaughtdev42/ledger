@@ -39,8 +39,10 @@ class AuthSettings:
     admin_users: frozenset[str] = frozenset()
     admin_groups: frozenset[str] = frozenset()
     scopes: str = "openid profile email"
-    # Local development only: everyone is signed in as this admin user.
+    # Local development only: everyone is signed in as this user,
+    # an admin unless LEDGER_DEV_ADMIN turns that off.
     dev_login_as: str | None = None
+    dev_admin: bool = True
 
     @property
     def oidc_enabled(self) -> bool:
@@ -68,7 +70,7 @@ class AuthSettings:
 
     def is_admin(self, username: str, groups: list[str]) -> bool:
         if self.dev_login_as:
-            return True
+            return self.dev_admin
         return username in self.admin_users or bool(self.admin_groups.intersection(groups))
 
 
@@ -87,8 +89,12 @@ def load_settings(env: Mapping[str, str] = os.environ) -> AuthSettings:
         raise RuntimeError("Set LEDGER_OIDC_ISSUER or LEDGER_DEV_LOGIN_AS, not both")
 
     if dev_user:
-        log.warning("LEDGER_DEV_LOGIN_AS is set: everyone is signed in as admin '%s'", dev_user)
-        return AuthSettings(dev_login_as=dev_user, session_secret=secrets.token_urlsafe(32), **common)
+        dev_admin = (get("LEDGER_DEV_ADMIN") or "1").lower() not in ("0", "false", "no", "off")
+        role = "admin" if dev_admin else "non-admin"
+        log.warning("LEDGER_DEV_LOGIN_AS is set: everyone is signed in as %s '%s'", role, dev_user)
+        return AuthSettings(
+            dev_login_as=dev_user, dev_admin=dev_admin, session_secret=secrets.token_urlsafe(32), **common
+        )
 
     if not issuer:
         log.warning("LEDGER_OIDC_ISSUER is not set: nobody can sign in")
@@ -133,7 +139,7 @@ def _settings(request: Request) -> AuthSettings:
 def current_user(request: Request) -> User:
     settings = _settings(request)
     if settings.dev_login_as:
-        return User(username=settings.dev_login_as, is_admin=True)
+        return User(username=settings.dev_login_as, is_admin=settings.dev_admin)
     data = request.session.get("user")
     if not data:
         raise HTTPException(401, "Sign in to use Ledger")

@@ -307,3 +307,18 @@ def test_stats_rejects_bad_filters(client):
 def test_stats_when_nothing_played(client):
     add_players(client, "Sam")
     assert client.get("/api/stats").json() == {"plays": 0, "games": [], "total_wins": []}
+
+
+@pytest.mark.parametrize("method, path", [
+    ("delete", "/api/plays/{}"),
+    ("patch", "/api/players/{}"),
+    ("delete", "/api/players/{}"),
+    ("put", "/api/games/{}"),
+    ("delete", "/api/games/{}"),
+])
+def test_out_of_range_ids_are_rejected_not_crashes(client, method, path):
+    # 2**63 doesn't fit in a SQLite integer and used to raise OverflowError (a 500).
+    body = {} if method == "delete" else {"json": {"name": "X"}}
+    for bad in [2**63, 0, -1]:
+        assert getattr(client, method)(path.format(bad), **body).status_code == 422, (path, bad)
+    assert getattr(client, method)(path.format(2**63 - 1), **body).status_code == 404
