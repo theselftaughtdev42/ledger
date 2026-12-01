@@ -41,7 +41,7 @@ Ledger upgrades its database with [Alembic](https://alembic.sqlalchemy.org/) eve
 
 ## UI
 
-The code is the source of truth for the UI. Colours, type, spacing, radii and shadows are design tokens in `frontend/src/tokens.css`; [docs/ui-guide.md](docs/ui-guide.md) explains them and the main components.
+The code is the source of truth for the UI. Colours, type, spacing, radii and shadows are design tokens in `frontend/src/tokens.css`; [docs/ui-guide.md](docs/ui-guide.md) explains them and the main components. Run `make design` to open a live design system page (dev only), built from those files.
 
 ## Tests
 

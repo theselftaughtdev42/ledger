@@ -8,7 +8,7 @@ NODE_STAMP := frontend/node_modules/.installed
 DEV_LOGIN := $(if $(LEDGER_OIDC_ISSUER),,LEDGER_DEV_LOGIN_AS=$(or $(LEDGER_DEV_LOGIN_AS),dev))
 
 .DEFAULT_GOAL := help
-.PHONY: help install dev api web test typecheck check build serve migration docker-build docker-run clean
+.PHONY: help install dev api web design test typecheck check build serve migration docker-build docker-run clean
 
 help: ## List commands
 	@awk -F ':.*## ' '/^[a-z-]+:.*## /{printf "  %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -28,6 +28,9 @@ api: ## Run the API only
 
 web: $(NODE_STAMP) ## Run the frontend only
 	cd frontend && npm run dev
+
+design: $(NODE_STAMP) ## Open the design system page (dev only, no API needed)
+	cd frontend && npm run dev -- --open /design-system.html
 
 test: ## Run API tests
 	cd backend && uv run --locked pytest

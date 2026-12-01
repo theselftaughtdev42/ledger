@@ -6,13 +6,15 @@ The code is the source of truth for Ledger's UI. There's no Figma file, and the 
 - **`frontend/src/styles.css`**: the component classes described below.
 - **`backend/app/colors.py`**: the player colour palette (see [Player colours](#player-colours)).
 
+To see it all, run `make design`. It opens **`frontend/design-system.html`** on the Vite dev server (http://localhost:5173/design-system.html), without needing the API. That page reads `tokens.css` and `styles.css` when it loads and renders the app's real components with demo data, so it always matches the code. It's for local development only and isn't part of the production build.
+
 The look is **Game box**: a lilac table, white cards with chunky ink outlines, hard offset shadows that are never blurred, one colour per player, and the winner in yellow.
 
 ## Rules
 
 1. **Never hard-code a value.** Colours, font sizes and weights, spacing, radii, borders and shadows always come from a token. If nothing fits, add a token to `tokens.css` with a one-line comment, then use it.
 2. **Fixed component sizes stay next to the component.** For example the swatch and trophy sizes, max widths, and the 900px breakpoint. They're used once, so a token would only add a lookup.
-3. **Reuse a component class before making a new one.** The components are listed below.
+3. **Reuse a component class before making a new one.** The components are listed below. When you add one, add an example to `frontend/src/design-system/DesignSystem.tsx`. The page's Coverage section lists any class it doesn't show yet.
 4. **Check phone and desktop.** Ledger is phone first, with one breakpoint at 900px. A UI pull request shows screenshots at phone width (390px) and desktop width (1280px), and shows before and after when something changes.
 5. **Some files can't use tokens.** `public/offline.html`, `index.html` (`theme-color`) and `manifest.webmanifest` can't load the app's CSS, so they repeat a few colours by hand. If you change one of those tokens, change these files too.
 
