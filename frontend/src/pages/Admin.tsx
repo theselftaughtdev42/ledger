@@ -1,7 +1,8 @@
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useState } from "react";
 import { api, Game, Player, PlayerColor, ScoringType } from "../api";
 import { colorFor } from "../colors";
 import { useData } from "../useData";
+import { useSheet } from "../useSheet";
 
 export default function Admin() {
   const [tab, setTab] = useState<"players" | "games">("players");
@@ -129,23 +130,6 @@ function Players({ players, reload }: { players: Player[]; reload: () => void })
       )}
     </div>
   );
-}
-
-// Shared by both sheets: Escape closes, and focus goes back to what opened it.
-function useSheet(onClose: () => void) {
-  const ref = useRef<HTMLFormElement>(null);
-  useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", onKey);
-    const pick = (sel: string) => ref.current?.querySelector<HTMLElement>(sel);
-    (pick("input:checked") ?? pick("input:not(:disabled)"))?.focus();
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      opener?.focus();
-    };
-  }, []);
-  return ref;
 }
 
 function ColorSheet({ player, players, palette, onClose, onDone, onConflict }: {

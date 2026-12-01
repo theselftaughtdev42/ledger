@@ -64,7 +64,6 @@ export function Crown() {
     <svg className="crown" viewBox="0 0 26 22" role="img" aria-label="Winner">
       <path
         d="M3 19 L5 4 L10 11 L13 2 L16 11 L21 4 L23 19 Z"
-        fill="#FFFFFF"
         stroke="currentColor"
         strokeWidth="2.5"
         strokeLinejoin="round"
