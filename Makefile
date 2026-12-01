@@ -3,8 +3,9 @@ PORT  ?= 8000
 
 NODE_STAMP := frontend/node_modules/.installed
 
-# Locally you're signed in as an admin called "dev", unless you point Ledger
-# at a real OIDC provider with LEDGER_OIDC_ISSUER (see README).
+# Locally you're signed in as an admin called "dev" (LEDGER_DEV_ADMIN=0 for a
+# non-admin), unless you point Ledger at a real OIDC provider with
+# LEDGER_OIDC_ISSUER (see README).
 DEV_LOGIN := $(if $(LEDGER_OIDC_ISSUER),,LEDGER_DEV_LOGIN_AS=$(or $(LEDGER_DEV_LOGIN_AS),dev))
 
 .DEFAULT_GOAL := help

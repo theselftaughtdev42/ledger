@@ -177,12 +177,22 @@ def test_no_oidc_means_nobody_signs_in():
         app.state.auth = original
 
 
-def test_dev_login():
-    s = auth.load_settings({"LEDGER_DEV_LOGIN_AS": "dev"})
+@pytest.mark.parametrize(
+    "env, admin",
+    [
+        ({}, True),
+        ({"LEDGER_DEV_ADMIN": ""}, True),
+        ({"LEDGER_DEV_ADMIN": "1"}, True),
+        ({"LEDGER_DEV_ADMIN": "0"}, False),
+        ({"LEDGER_DEV_ADMIN": "False"}, False),
+    ],
+)
+def test_dev_login(env, admin):
+    s = auth.load_settings({"LEDGER_DEV_LOGIN_AS": "dev", **env})
     app.state.auth, original = s, app.state.auth
     try:
         with TestClient(app) as c:
-            assert c.get("/api/me").json() == {"username": "dev", "is_admin": True}
+            assert c.get("/api/me").json() == {"username": "dev", "is_admin": admin}
     finally:
         app.state.auth = original
 
