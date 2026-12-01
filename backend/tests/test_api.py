@@ -299,6 +299,11 @@ def test_stats_total_wins(client):
     assert [(g["name"], g["plays"]) for g in s["games"]] == [("Risk", 1), ("Skull King", 1)]
 
 
+def test_stats_rejects_bad_filters(client):
+    for q in ["game_id=0", "game_id=abc", f"game_id={2**63}", "since=yesterday"]:
+        assert client.get(f"/api/stats?{q}").status_code == 422, q
+
+
 def test_stats_when_nothing_played(client):
     add_players(client, "Sam")
     assert client.get("/api/stats").json() == {"plays": 0, "games": [], "total_wins": []}

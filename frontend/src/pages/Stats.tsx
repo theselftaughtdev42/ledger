@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { api, Stats as StatsData, WinsRow } from "../api";
 import { Crown } from "../components/PlayCard";
 import { isoDate } from "../dates";
+import { useData } from "../useData";
 
 const PERIODS = [
   { key: "all", label: "All time" },
@@ -27,8 +28,9 @@ export default function Stats() {
 
   const [data, setData] = useState<StatsData | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // Remember game names, so a picked game keeps its chip in a period where it wasn't played.
-  const [gameNames, setGameNames] = useState<Map<number, string>>(new Map());
+  // Every game's name, so a picked game keeps its chip even in a period where it wasn't played.
+  const games = useData(api.games);
+  const gameNames = new Map((games.data ?? []).map((g) => [g.id, g.name] as const));
 
   useEffect(() => {
     let current = true;
@@ -37,7 +39,6 @@ export default function Stats() {
         if (!current) return;
         setData(d);
         setError(null);
-        setGameNames((prev) => new Map([...prev, ...d.games.map((g) => [g.game_id, g.name] as const)]));
       },
       (e) => current && setError((e as Error).message),
     );

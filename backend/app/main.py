@@ -3,7 +3,7 @@ from pathlib import Path
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Response
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import case, exists, func, select, text
@@ -36,6 +36,8 @@ app.add_middleware(
 )
 
 DB = Annotated[Session, Depends(get_session)]
+# Largest id SQLite can store.
+MAX_ID = 2**63 - 1
 ADMIN = [Depends(auth.require_admin)]
 
 # Everything under /api needs a signed-in user, except health and sign-in itself.
@@ -266,7 +268,12 @@ def delete_play(play_id: int, db: DB):
 
 
 @api.get("/stats", response_model=schemas.StatsOut)
-def stats(db: DB, game_id: int | None = None, since: date | None = None):
+def stats(
+    db: DB,
+    # Bounded so an out-of-range id is a 422, not a database overflow (500).
+    game_id: Annotated[int | None, Query(ge=1, le=MAX_ID)] = None,
+    since: date | None = None,
+):
     """Stats for games played on or after `since`, optionally of one game only."""
     in_period = [models.Play.played_on >= since] if since else []
     in_filter = in_period + ([models.Play.game_id == game_id] if game_id is not None else [])
