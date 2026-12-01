@@ -39,6 +39,10 @@ Data is stored in `backend/ledger.db` (SQLite). Set `LEDGER_DATABASE_URL` to put
 
 Ledger upgrades its database with [Alembic](https://alembic.sqlalchemy.org/) every time it starts, so a new image upgrades the data on its volume by itself. Migrations live in `backend/app/migrations/versions`. After changing `backend/app/models.py`, run `make migration m="what changed"`, check the generated file, and commit it. A database made before Ledger had migrations is recognised and kept as it is. Each start runs all pending migrations in one transaction with SQLite's foreign keys off (so table rebuilds can't cascade-delete rows), checks references afterwards, and rolls everything back if anything fails.
 
+## UI
+
+The code is the source of truth for the UI. Colours, type, spacing, radii and shadows are design tokens in `frontend/src/tokens.css`; [docs/ui-guide.md](docs/ui-guide.md) explains them and the main components.
+
 ## Tests
 
 ```bash

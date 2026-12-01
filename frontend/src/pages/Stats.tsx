@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { api, Stats as StatsData, WinsRow } from "../api";
 import { Crown } from "../components/PlayCard";
 import { isoDate } from "../dates";
+import { NO_PLAYER_COLOR } from "../tokens";
 import { useData } from "../useData";
 
 const PERIODS = [
@@ -120,7 +121,7 @@ function TotalWins({ rows, plays, label }: { rows: WinsRow[]; plays: number; lab
             {rows.map((r) => (
               <li key={r.player_id}>
                 <div className="wins-name">
-                  <span className="dot" style={{ background: r.color ?? "#FFFFFF" }} />
+                  <span className="dot" style={{ background: r.color ?? NO_PLAYER_COLOR }} />
                   <span className="grow name">
                     {r.name}
                     {r.wins === most && most > 0 && <Crown />}
@@ -132,7 +133,7 @@ function TotalWins({ rows, plays, label }: { rows: WinsRow[]; plays: number; lab
                     {r.wins > 0 && (
                       <span
                         className="wins-fill"
-                        style={{ width: `${(100 * r.wins) / most}%`, background: r.color ?? "#FFFFFF" }}
+                        style={{ width: `${(100 * r.wins) / most}%`, background: r.color ?? NO_PLAYER_COLOR }}
                       />
                     )}
                   </span>
