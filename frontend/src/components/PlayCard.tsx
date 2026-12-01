@@ -10,7 +10,8 @@ export default function PlayCard({
 }: {
   play: Play;
   players: Player[];
-  onDelete: () => void;
+  /** Leave out to hide Remove (only admins can delete plays). */
+  onDelete?: () => void;
 }) {
   const [confirming, setConfirming] = useState(false);
   const absent = players.filter((p) => play.absent_player_ids.includes(p.id)).map((p) => p.name);
@@ -39,7 +40,7 @@ export default function PlayCard({
         <span className="muted small">
           {absent.length ? `${absent.join(", ")} sat this one out` : "Everyone played"}
         </span>
-        {confirming ? (
+        {!onDelete ? null : confirming ? (
           <span className="confirm">
             <span className="small">Remove this game?</span>
             <button className="link danger" onClick={onDelete}>
