@@ -3,7 +3,7 @@ import type { Play, Player } from "../api";
 import PlayCard, { Crown } from "../components/PlayCard";
 import WinnerScreen from "../log/WinnerScreen";
 import InProgressCard from "../live/InProgressCard";
-import { BonusButton, Counter, Standings } from "../live/LiveScorer";
+import { BonusButton, Counter, ScoreRow, Standings } from "../live/LiveScorer";
 import RoundsPicker from "../live/RoundsPicker";
 import { newGame } from "../live/skullKing";
 import { useSheet } from "../useSheet";
@@ -310,18 +310,12 @@ function Components() {
           <Standings game={live} players={players} upTo={2} />
         </div>
         <div className="stack-8">
-          <div className="player-row">
-            <span className="dot" style={{ background: player(2).color ?? undefined }} />
-            <div className="row-meta grow">
-              <span>Sam</span>
-              <span className="row-meta-line">
-                <span className="small muted">Bid 1</span>
-                <BonusButton name="Sam" bonus={30} onClick={() => {}} />
-              </span>
-            </div>
-            <span className="round-points">+50</span>
+          <ScoreRow name="Sam" color={player(2).color ?? ""} points={50}>
+            <BonusButton name="Sam" bonus={30} onClick={() => {}} />
+            <span className="grow" />
+            <span className="counter-label">Tricks · bid 1</span>
             <Counter label="Sam's tricks" value={count} max={3} onChange={setCount} />
-          </div>
+          </ScoreRow>
           <div className="ds-row">
             <BonusButton name="Alex" bonus={0} onClick={() => {}} />
             <BonusButton name="Jo" bonus={20} onClick={() => {}} />

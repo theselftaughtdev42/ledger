@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api, Play, Player } from "../api";
 import { colorFor } from "../colors";
@@ -144,29 +144,17 @@ export default function LiveScorer() {
                 const bonus = round.bonus[p.id] ?? 0;
                 const pts = pointsFor(round, p.id);
                 return (
-                  <div key={p.id} className="player-row">
-                    <span className="dot" style={{ background: colorFor(p.id, all) }} />
-                    {g.phase === "bids" ? (
-                      <span className="grow" id={`who-${p.id}`}>{p.name}</span>
-                    ) : (
-                      <>
-                        <div className="row-meta grow">
-                          <span id={`who-${p.id}`}>{p.name}</span>
-                          <span className="row-meta-line">
-                            <span className="small muted">Bid {round.bids[p.id] ?? 0}</span>
-                            <BonusButton name={p.name} bonus={bonus} onClick={() => setBonusFor(p)} />
-                          </span>
-                        </div>
-                        <span className={`round-points ${pts < 0 ? "neg" : ""}`}>{signed(pts)}</span>
-                      </>
-                    )}
+                  <ScoreRow key={p.id} name={p.name} color={colorFor(p.id, all)} points={pts} oneLine={g.phase === "bids"}>
+                    {g.phase === "tricks" && <BonusButton name={p.name} bonus={bonus} onClick={() => setBonusFor(p)} />}
+                    <span className="grow" />
+                    <span className="counter-label">{g.phase === "bids" ? "Bid" : `Tricks · bid ${round.bids[p.id] ?? 0}`}</span>
                     <Counter
                       label={`${p.name}'s ${g.phase === "bids" ? "bid" : "tricks"}`}
                       value={value}
                       max={round.cards}
                       onChange={(v) => setIn(field, p.id, v)}
                     />
-                  </div>
+                  </ScoreRow>
                 );
               })}
             </div>
@@ -268,6 +256,35 @@ export function Standings({ game, players, upTo, className = "" }: { game: LiveG
         </li>
       ))}
     </ol>
+  );
+}
+
+/**
+ * One player in a round: their colour as a stripe down the left, their name and
+ * this round's points on top, and the controls (children) on a second line.
+ */
+export function ScoreRow({ name, color, points, oneLine = false, children }: { name: string; color: string; points?: number; oneLine?: boolean; children: ReactNode }) {
+  const nameEl = <span className="score-row-name">{name}</span>;
+  return (
+    <div className="score-row">
+      <span className="score-row-stripe" style={{ background: color }} aria-hidden="true" />
+      <div className="score-row-body">
+        {oneLine ? (
+          <div className="score-row-line">
+            {nameEl}
+            {children}
+          </div>
+        ) : (
+          <>
+            <div className="score-row-line">
+              {nameEl}
+              {points !== undefined && <span className={`score-row-points ${points < 0 ? "neg" : ""}`}>{signed(points)}</span>}
+            </div>
+            <div className="score-row-line">{children}</div>
+          </>
+        )}
+      </div>
+    </div>
   );
 }
 
