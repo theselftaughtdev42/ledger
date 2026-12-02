@@ -72,7 +72,7 @@ Winners look the same everywhere: gold plus the `<Crown />` icon (from `componen
 - `.round-pips` shows progress through the rounds: done in ink, the current one coral.
 - `.standings` is a row of `.stand` chips with the running totals on a phone. The leader gets `.win` (gold and the crown). On desktop the same totals sit in a `.scores` card beside the round.
 - `.counter` is the − value + stepper for bids and tricks. At the limits its button goes dashed.
-- `.score-row` (the `ScoreRow` component) is one player in a round: their colour as a `.score-row-stripe` down the left, then two `.score-row-line`s. The top has `.score-row-name` and the round's `.score-row-points`. The bottom has the controls: a `.bonus-btn`, then a `.counter-label` and the `.counter`. While bidding there's nothing else to show, so the row is one line (`oneLine`).
+- `.score-row` (the `ScoreRow` component) is one player in a round: their colour as a `.score-row-stripe` down the left, then two `.score-row-line`s. The top has `.score-row-name` and the round's `.score-row-points`. The bottom has the controls: a `.bonus-btn`, then a `.score-row-count` holding a `.counter-label` and the `.counter`, kept together on the right. While bidding there's nothing else to show, so the row is one line (`oneLine`).
 - `.bonus-btn` opens the bonus sheet. Once a bonus is set it shows the value: `.plus` is green (it adds points) and `.minus` is red (a negative score, like `.neg`).
 - `.tricks-check` adds up the tricks. `.over` turns it red when there are more tricks than cards.
 - `.in-progress` is the card for a game being kept on this device, with a thicker outline and bigger shadow.

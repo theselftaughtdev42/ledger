@@ -299,6 +299,7 @@ fieldset { border: 0; margin: 0; padding: 0; }
 .score-row-line:first-child:not(:only-child) { min-height: 0; }
 .score-row-name { font-weight: var(--weight-heavy); font-size: var(--text-lg); overflow-wrap: anywhere; }
 .score-row-points { margin-left: auto; font-family: var(--font-display); font-weight: var(--weight-bold); font-size: var(--text-3xl); font-variant-numeric: tabular-nums; }
+.score-row-count { display: flex; align-items: center; gap: var(--space-2-5); margin-left: auto; }
 .counter-label { font-size: var(--text-sm); font-weight: var(--weight-bold); color: var(--muted); white-space: nowrap; }
 /* Opens the bonus sheet. A bonus that's set turns green (plus) or red (minus, like a negative score). */
 .bonus-btn {

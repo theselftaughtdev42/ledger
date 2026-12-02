@@ -312,9 +312,10 @@ function Components() {
         <div className="stack-8">
           <ScoreRow name="Sam" color={player(2).color ?? ""} points={50}>
             <BonusButton name="Sam" bonus={30} onClick={() => {}} />
-            <span className="grow" />
-            <span className="counter-label">Tricks · bid 1</span>
-            <Counter label="Sam's tricks" value={count} max={3} onChange={setCount} />
+            <span className="score-row-count">
+              <span className="counter-label">Tricks · bid 1</span>
+              <Counter label="Sam's tricks" value={count} max={3} onChange={setCount} />
+            </span>
           </ScoreRow>
           <div className="ds-row">
             <BonusButton name="Alex" bonus={0} onClick={() => {}} />

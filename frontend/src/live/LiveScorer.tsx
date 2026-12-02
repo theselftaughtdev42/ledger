@@ -146,14 +146,15 @@ export default function LiveScorer() {
                 return (
                   <ScoreRow key={p.id} name={p.name} color={colorFor(p.id, all)} points={pts} oneLine={g.phase === "bids"}>
                     {g.phase === "tricks" && <BonusButton name={p.name} bonus={bonus} onClick={() => setBonusFor(p)} />}
-                    <span className="grow" />
-                    <span className="counter-label">{g.phase === "bids" ? "Bid" : `Tricks · bid ${round.bids[p.id] ?? 0}`}</span>
-                    <Counter
-                      label={`${p.name}'s ${g.phase === "bids" ? "bid" : "tricks"}`}
-                      value={value}
-                      max={round.cards}
-                      onChange={(v) => setIn(field, p.id, v)}
-                    />
+                    <span className="score-row-count">
+                      <span className="counter-label">{g.phase === "bids" ? "Bid" : `Tricks · bid ${round.bids[p.id] ?? 0}`}</span>
+                      <Counter
+                        label={`${p.name}'s ${g.phase === "bids" ? "bid" : "tricks"}`}
+                        value={value}
+                        max={round.cards}
+                        onChange={(v) => setIn(field, p.id, v)}
+                      />
+                    </span>
                   </ScoreRow>
                 );
               })}
