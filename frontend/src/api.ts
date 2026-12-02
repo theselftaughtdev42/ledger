@@ -1,11 +1,16 @@
-export type Player = { id: number; name: string };
+export type Me = { username: string; is_admin: boolean };
+/** color: "#RRGGBB", null only if every palette colour was taken when they were added. */
+export type Player = { id: number; name: string; color: string | null };
+export type PlayerColor = { hex: string; name: string };
 export type Game = { id: number; name: string; scoring_type: string };
-export type ScoringType = { key: string; label: string; description: string };
+export type ScoringType = { key: string; label: string; description: string; entry: "scores" | "winners" };
 export type Result = {
   player_id: number;
   player_name: string;
-  score: number;
-  rank: number;
+  /** Null for scoring types without scores. */
+  score: number | null;
+  /** 1 = first, ties share. Null when not placed (e.g. didn't win a "pick the winner" game). */
+  rank: number | null;
   is_winner: boolean;
 };
 export type Play = {
@@ -17,12 +22,40 @@ export type Play = {
   results: Result[];
   winner_ids: number[];
   absent_player_ids: number[];
+  /** The raw round-by-round sheet, for games scored live. */
+  rounds?: Round[] | null;
+};
+/** One round of a game scored live. Maps are keyed by player id. */
+export type Round = {
+  cards: number;
+  bids: Record<number, number>;
+  tricks: Record<number, number>;
+  bonus: Record<number, number>;
+  points: Record<number, number>;
 };
 export type NewPlay = {
   game_id: number;
   played_on: string;
-  results: { player_id: number; score: number }[];
+  results: { player_id: number; score?: number; won?: boolean }[];
+  rounds?: Round[];
 };
+
+export type WinsRow = { player_id: number; name: string; color: string | null; wins: number; played: number };
+export type Stats = {
+  /** Games played that match the filters. */
+  plays: number;
+  /** Games played in the period (ignoring the game filter), most played first. */
+  games: { game_id: number; name: string; plays: number }[];
+  /** Everyone who played: most wins first. A shared win counts for each winner. */
+  total_wins: WinsRow[];
+};
+export type StatsFilter = { game_id?: number; since?: string };
+
+/** Called when the server says the session has ended, so the app can show the landing page. */
+let onSignedOut = () => {};
+export function setSignedOutHandler(handler: () => void) {
+  onSignedOut = handler;
+}
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await fetch(`/api${path}`, {
@@ -30,6 +63,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     headers: body === undefined ? undefined : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+  if (res.status === 401) onSignedOut();
   if (!res.ok) {
     let message = `Something went wrong (${res.status})`;
     try {
@@ -39,15 +73,20 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     } catch {
       /* keep the generic message */
     }
-    throw new Error(message);
+    throw Object.assign(new Error(message), { status: res.status });
   }
   return res.status === 204 ? (undefined as T) : res.json();
 }
 
 export const api = {
+  me: () => request<Me>("GET", "/me"),
+  logout: () => request<void>("POST", "/auth/logout"),
+
   players: () => request<Player[]>("GET", "/players"),
   addPlayer: (name: string) => request<Player>("POST", "/players", { name }),
-  renamePlayer: (id: number, name: string) => request<Player>("PUT", `/players/${id}`, { name }),
+  updatePlayer: (id: number, changes: { name?: string; color?: string }) =>
+    request<Player>("PATCH", `/players/${id}`, changes),
+  playerColors: () => request<PlayerColor[]>("GET", "/player-colors"),
   deletePlayer: (id: number) => request<void>("DELETE", `/players/${id}`),
 
   games: () => request<Game[]>("GET", "/games"),
@@ -62,4 +101,12 @@ export const api = {
   plays: () => request<Play[]>("GET", "/plays"),
   addPlay: (play: NewPlay) => request<Play>("POST", "/plays", play),
   deletePlay: (id: number) => request<void>("DELETE", `/plays/${id}`),
+
+  stats: ({ game_id, since }: StatsFilter) => {
+    const q = new URLSearchParams();
+    if (game_id !== undefined) q.set("game_id", String(game_id));
+    if (since) q.set("since", since);
+    const qs = q.toString();
+    return request<Stats>("GET", `/stats${qs ? `?${qs}` : ""}`);
+  },
 };

@@ -3,8 +3,13 @@ PORT  ?= 8000
 
 NODE_STAMP := frontend/node_modules/.installed
 
+# Locally you're signed in as an admin called "dev" (LEDGER_DEV_ADMIN=0 for a
+# non-admin), unless you point Ledger at a real OIDC provider with
+# LEDGER_OIDC_ISSUER (see README).
+DEV_LOGIN := $(if $(LEDGER_OIDC_ISSUER),,LEDGER_DEV_LOGIN_AS=$(or $(LEDGER_DEV_LOGIN_AS),dev))
+
 .DEFAULT_GOAL := help
-.PHONY: help install dev api web test typecheck check build serve docker-build docker-run clean
+.PHONY: help install dev api web design test typecheck check build serve migration docker-build docker-run clean
 
 help: ## List commands
 	@awk -F ':.*## ' '/^[a-z-]+:.*## /{printf "  %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -20,10 +25,13 @@ dev: install ## Run API (:8000) and frontend (:5173) with hot reload
 	@$(MAKE) -j2 api web
 
 api: ## Run the API only
-	cd backend && uv run --locked uvicorn app.main:app --reload --port 8000
+	cd backend && $(DEV_LOGIN) uv run --locked uvicorn app.main:app --reload --port 8000
 
 web: $(NODE_STAMP) ## Run the frontend only
 	cd frontend && npm run dev
+
+design: $(NODE_STAMP) ## Open the design system page (dev only, no API needed)
+	cd frontend && npm run dev -- --open /design-system.html
 
 test: ## Run API tests
 	cd backend && uv run --locked pytest
@@ -38,6 +46,10 @@ build: $(NODE_STAMP) ## Build the frontend into backend/static
 
 serve: build ## Build, then serve everything from FastAPI
 	cd backend && uv run --locked uvicorn app.main:app --port $(PORT)
+
+migration: ## Make a migration from model changes: make migration m="add winner flag"
+	@test -n "$(m)" || (echo 'Say what changed: make migration m="..."' && exit 1)
+	cd backend && uv run --locked python -c 'import sys; from app.db import new_migration; new_migration(sys.argv[1])' "$(m)"
 
 docker-build: ## Build the Docker image
 	docker build -t $(IMAGE) .
