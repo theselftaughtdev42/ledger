@@ -3,7 +3,7 @@ import { ALL_ROUNDS } from "./skullKing";
 const PRESETS: { label: string; rounds: number[] }[] = [
   { label: "All 10", rounds: ALL_ROUNDS },
   { label: "1 to 5", rounds: [1, 2, 3, 4, 5] },
-  { label: "5 to 10", rounds: [5, 6, 7, 8, 9, 10] },
+  { label: "6 to 10", rounds: [6, 7, 8, 9, 10] },
 ];
 const same = (a: number[], b: number[]) => a.length === b.length && a.every((n, i) => n === b[i]);
 
