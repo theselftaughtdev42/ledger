@@ -46,7 +46,7 @@ The code is the source of truth for the UI. Colours, type, spacing, radii and sh
 ## Tests
 
 ```bash
-make test        # API tests
+make test        # API tests and frontend unit tests
 make typecheck   # frontend types
 make check       # both
 ```

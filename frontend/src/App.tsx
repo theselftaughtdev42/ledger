@@ -7,6 +7,8 @@ import Admin from "./pages/Admin";
 import Stats from "./pages/Stats";
 import Landing from "./pages/Landing";
 import LogFlow from "./log/LogFlow";
+import KeepScore from "./live/KeepScore";
+import LiveScorer from "./live/LiveScorer";
 
 export default function App() {
   // undefined while we ask the server who is signed in; null means nobody.
@@ -66,6 +68,8 @@ export default function App() {
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/log" element={<LogFlow />} />
+            <Route path="/keep-score" element={<KeepScore />} />
+            <Route path="/keep-score/live" element={<LiveScorer />} />
             <Route path="/stats" element={<Stats />} />
             <Route
               path="/admin"

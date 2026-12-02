@@ -322,3 +322,94 @@ def test_out_of_range_ids_are_rejected_not_crashes(client, method, path):
     for bad in [2**63, 0, -1]:
         assert getattr(client, method)(path.format(bad), **body).status_code == 422, (path, bad)
     assert getattr(client, method)(path.format(2**63 - 1), **body).status_code == 404
+
+
+def test_score_keeper_round_sheet_is_kept_with_the_result(client):
+    a, b = add_players(client, "A", "B")
+    gid = add_skull_king(client)
+    rounds = [
+        {"cards": 1, "bids": {a: 1, b: 0}, "tricks": {a: 1, b: 0}, "bonus": {}, "points": {a: 20, b: 10}},
+        {"cards": 5, "bids": {a: 2, b: 0}, "tricks": {a: 1, b: 4}, "bonus": {a: -5}, "points": {a: -15, b: -50}},
+    ]
+    r = client.post("/api/plays", json={
+        "game_id": gid, "played_on": "2026-12-02", "rounds": rounds,
+        "results": [{"player_id": a, "score": 5}, {"player_id": b, "score": -40}],
+    })
+    assert r.status_code == 201
+    assert _summary(r.json()) == [("A", 5, 1, True), ("B", -40, 2, False)]
+    listed = client.get("/api/plays").json()[0]
+    assert listed["rounds"][1]["bonus"] == {str(a): -5}  # JSON keys come back as strings
+    assert listed["rounds"][1]["cards"] == 5
+    # Plays logged with final scores only have no sheet.
+    plain = _play(client, gid, [{"player_id": a, "score": 1}, {"player_id": b, "score": 2}]).json()
+    assert plain["rounds"] is None
+
+
+@pytest.mark.parametrize("scoring_type", ["pick_winner", "lowest_score"])
+def test_round_sheet_needs_a_highest_score_game(client, scoring_type):
+    a, b = add_players(client, "A", "B")
+    gid = client.post("/api/games", json={"name": "Other", "scoring_type": scoring_type}).json()["id"]
+    results = (
+        [{"player_id": a, "won": True}, {"player_id": b}]
+        if scoring_type == "pick_winner"
+        else [{"player_id": a, "score": 0}, {"player_id": b, "score": 0}]
+    )
+    r = client.post("/api/plays", json={
+        "game_id": gid, "played_on": "2026-12-02", "rounds": [{"cards": 1, "points": {a: 0, b: 0}}],
+        "results": results,
+    })
+    assert r.status_code == 422
+
+
+@pytest.mark.parametrize("rounds, scores", [
+    # The points don't add up to the scores.
+    ([{"cards": 1, "points": {"a": 20, "b": 10}}], {"a": 20, "b": 0}),
+    # A player in the round sheet who isn't in the result.
+    ([{"cards": 1, "points": {"a": 20, "b": 10}, "bids": {"a": 1, "b": 0, 999: 1}}], {"a": 20, "b": 10}),
+    # Points missing for a player.
+    ([{"cards": 1, "points": {"a": 20}}], {"a": 20, "b": 0}),
+    # More tricks than cards dealt, in total or for one player.
+    ([{"cards": 2, "tricks": {"a": 2, "b": 1}, "points": {"a": 0, "b": 0}}], {"a": 0, "b": 0}),
+    ([{"cards": 2, "bids": {"a": 3}, "points": {"a": 0, "b": 0}}], {"a": 0, "b": 0}),
+    # Negative counts, and bonuses bigger than the sheet allows.
+    ([{"cards": 2, "tricks": {"a": -1}, "points": {"a": 0, "b": 0}}], {"a": 0, "b": 0}),
+    ([{"cards": 2, "bonus": {"a": 10000}, "points": {"a": 0, "b": 0}}], {"a": 0, "b": 0}),
+])
+def test_round_sheet_must_match_the_result(client, rounds, scores):
+    r = _live_raw(client, rounds, scores)
+    assert r.status_code == 422, r.json()
+    assert client.get("/api/plays").json() == []
+
+
+def _live_raw(client, rounds, scores):
+    """Posts a round sheet written with players "a" and "b" (other keys are used as they are)."""
+    a, b = add_players(client, "A", "B")
+    gid = add_skull_king(client)
+    ids = {"a": a, "b": b}
+    sheet = [
+        {k: ({ids.get(p, p): n for p, n in v.items()} if isinstance(v, dict) else v) for k, v in r.items()}
+        for r in rounds
+    ]
+    return client.post("/api/plays", json={
+        "game_id": gid, "played_on": "2026-12-02", "rounds": sheet,
+        "results": [{"player_id": ids[k], "score": v} for k, v in scores.items()],
+    })
+
+
+def test_posting_a_live_game_twice_saves_it_once(client):
+    a, b = add_players(client, "A", "B")
+    gid = add_skull_king(client)
+    body = {
+        "game_id": gid, "played_on": "2026-12-02", "live_id": "7f3c9a2e-1b4d-4e8f-9a6b-2c5d8e1f0a3b",
+        "rounds": [{"cards": 1, "bids": {a: 1, b: 0}, "tricks": {a: 1, b: 0}, "points": {a: 20, b: 10}}],
+        "results": [{"player_id": a, "score": 20}, {"player_id": b, "score": 10}],
+    }
+    first = client.post("/api/plays", json=body)
+    assert first.status_code == 201
+    again = client.post("/api/plays", json=body)
+    assert again.status_code == 200
+    assert again.json()["id"] == first.json()["id"]
+    assert len(client.get("/api/plays").json()) == 1
+    # Another live game is its own play.
+    assert client.post("/api/plays", json={**body, "live_id": "another-game-id"}).status_code == 201
+    assert len(client.get("/api/plays").json()) == 2

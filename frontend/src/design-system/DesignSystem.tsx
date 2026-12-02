@@ -2,6 +2,10 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Play, Player } from "../api";
 import PlayCard, { Crown } from "../components/PlayCard";
 import WinnerScreen from "../log/WinnerScreen";
+import InProgressCard from "../live/InProgressCard";
+import { BonusButton, Counter, ScoreRow, Standings } from "../live/LiveScorer";
+import RoundsPicker from "../live/RoundsPicker";
+import { newGame } from "../live/skullKing";
 import { useSheet } from "../useSheet";
 import stylesCss from "../styles.css?raw";
 import tokensCss from "../tokens.css?raw";
@@ -38,6 +42,16 @@ function play(id: number, game: string, scores: [number, number][], absent: numb
 }
 const skullKing = play(1, "Skull King", [[1, 150], [2, 90], [3, 110], [4, -20]], [5, 6]);
 const tie = play(2, "Wingspan", [[4, 72], [5, 72], [6, 58]], [1, 2, 3]);
+
+// A Skull King game being scored live, two rounds in.
+const live = (() => {
+  const g = newGame(1, "Skull King", "2026-11-28", [1, 2, 3, 4], [1, 2, 3, 4, 5]);
+  g.rounds[0] = { cards: 1, bids: { 1: 1, 2: 0, 3: 0, 4: 0 }, tricks: { 1: 1, 2: 0, 3: 0, 4: 0 }, bonus: {} };
+  g.rounds[1] = { cards: 2, bids: { 1: 1, 2: 1, 3: 0, 4: 0 }, tricks: { 1: 0, 2: 1, 3: 0, 4: 1 }, bonus: { 2: 30 } };
+  g.current = 2;
+  g.savedAt = "2026-11-28T21:42:00";
+  return g;
+})();
 
 function Preview({ section, token }: { section: string; token: Token }) {
   const v = `var(${token.name})`;
@@ -112,6 +126,8 @@ function Components() {
   const heading = useRef<HTMLHeadingElement>(null);
   const [chip, setChip] = useState(0);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [rounds, setRounds] = useState([1, 2, 3, 4, 5]);
+  const [count, setCount] = useState(1);
   const games = ["All games", "Skull King", "Wingspan", "Risk"];
   const most = 3;
   const wins = [[1, 3, 5], [3, 3, 4], [4, 1, 5], [2, 0, 4]] as const;
@@ -265,8 +281,14 @@ function Components() {
           <div className="player-row">
             <span className="dot" style={{ background: player(1).color ?? undefined }} />
             <span className="grow">Alex</span>
-            <button type="button" className="sign-toggle">±</button>
+            <button type="button" className="sign-toggle" aria-pressed="false">±</button>
             <input className="score-input" defaultValue="150" aria-label="Alex's score" />
+          </div>
+          <div className="player-row">
+            <span className="dot" style={{ background: player(4).color ?? undefined }} />
+            <span className="grow">Priya</span>
+            <button type="button" className="sign-toggle" aria-pressed="true">±</button>
+            <input className="score-input neg" defaultValue="-20" aria-label="Priya's score" />
           </div>
           <div className="winner-box"><span>Winning</span><span>Alex · 150</span></div>
         </div>
@@ -282,6 +304,36 @@ function Components() {
             <button className="link">Change</button>
           </div>
         </div>
+      </div>
+
+      <h3>Keep score (live Skull King)</h3>
+      <div className="ds-grid">
+        <div className="stack-12">
+          <RoundsPicker rounds={rounds} onChange={setRounds} />
+          <ol className="round-pips" aria-label="Round 3 of 5" style={{ margin: 0 }}>
+            <li className="done" /><li className="done" /><li className="current" /><li /><li />
+          </ol>
+          <Standings game={live} players={players} upTo={2} />
+        </div>
+        <div className="stack-8">
+          <ScoreRow name="Sam" color={player(2).color ?? ""} points={50}>
+            <BonusButton name="Sam" bonus={30} onClick={() => {}} />
+            <span className="score-row-count">
+              <span className="counter-label">Tricks · bid 1</span>
+              <Counter label="Sam's tricks" value={count} max={3} onChange={setCount} />
+            </span>
+          </ScoreRow>
+          <div className="ds-row">
+            <BonusButton name="Alex" bonus={0} onClick={() => {}} />
+            <BonusButton name="Jo" bonus={20} onClick={() => {}} />
+            <BonusButton name="Priya" bonus={-10} onClick={() => {}} />
+          </div>
+          <div className="tricks-check"><span>Tricks counted</span><span>3 of 3 ✓</span></div>
+          <div className="tricks-check over"><span>Tricks counted</span><span>4 of 3</span></div>
+          <h4 className="log-title" style={{ margin: 0 }}>Round 3 <span className="log-title-note">· 3 cards</span></h4>
+          <button type="button" className="link muted back-link">‹ Back to bids</button>
+        </div>
+        <InProgressCard game={live} players={players} onAbandon={() => {}} />
       </div>
 
       <h3>Small pieces</h3>

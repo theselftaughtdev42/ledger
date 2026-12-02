@@ -49,7 +49,13 @@ export default function ScoresStep({
             <label htmlFor={`score-${p.id}`} className="grow">
               {p.name}
             </label>
-            <button type="button" className="sign-toggle" aria-label={`Make ${p.name}'s score negative or positive`} onClick={() => flip(p.id)}>
+            <button
+              type="button"
+              className="sign-toggle"
+              aria-label={`${p.name}'s score is negative`}
+              aria-pressed={(draft[p.id] ?? "").startsWith("-")}
+              onClick={() => flip(p.id)}
+            >
               ±
             </button>
             <input

@@ -22,11 +22,24 @@ export type Play = {
   results: Result[];
   winner_ids: number[];
   absent_player_ids: number[];
+  /** The raw round-by-round sheet, for games scored live. */
+  rounds?: Round[] | null;
+};
+/** One round of a game scored live. Maps are keyed by player id. */
+export type Round = {
+  cards: number;
+  bids: Record<number, number>;
+  tricks: Record<number, number>;
+  bonus: Record<number, number>;
+  points: Record<number, number>;
 };
 export type NewPlay = {
   game_id: number;
   played_on: string;
   results: { player_id: number; score?: number; won?: boolean }[];
+  rounds?: Round[];
+  /** A live game's id: posting the same one again returns the play already saved. */
+  live_id?: string;
 };
 
 export type WinsRow = { player_id: number; name: string; color: string | null; wins: number; played: number };

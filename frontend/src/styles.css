@@ -117,7 +117,9 @@ button, input, select { font: inherit; color: inherit; }
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
   padding: var(--space-3) max(var(--space-4), env(safe-area-inset-left)) max(var(--space-4), env(safe-area-inset-bottom));
   background: linear-gradient(transparent, var(--bg) 40%);
+  display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2-5); white-space: nowrap;
 }
+.head-actions { gap: var(--space-2-5); }
 
 /* ---- Log a game (step by step) ---- */
 .log-flow { max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--space-4); }
@@ -157,10 +159,14 @@ button, input, select { font: inherit; color: inherit; }
 }
 .recap-value { font-weight: var(--weight-heavy); }
 .score-input.big { width: 110px; min-height: 48px; font-size: var(--text-2xl); }
+/* Flips a score between plus and minus (phone number pads often have no minus key). Red while the number is negative. */
 .sign-toggle {
-  min-width: var(--tap); min-height: var(--tap); border: 0; border-radius: var(--radius-sm); background: transparent;
-  font-weight: var(--weight-heavy); font-size: var(--text-2xl); color: var(--muted); cursor: pointer;
+  flex: none; min-width: var(--tap); min-height: var(--tap); padding: 0 var(--space-2); border: var(--border-thin); border-radius: var(--radius-sm);
+  background: var(--surface); box-shadow: var(--shadow-xs); font-weight: var(--weight-heavy); font-size: var(--text-2xl); line-height: 1;
+  color: var(--ink); cursor: pointer; transition: transform var(--press), box-shadow var(--press);
 }
+.sign-toggle:active { transform: translate(2px, 2px); box-shadow: none; }
+.sign-toggle[aria-pressed="true"] { background: var(--danger); color: var(--on-ink); }
 .log-title:focus, .winner-title:focus { outline: none; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Phone: keep focused fields clear of the sticky button bar. */
@@ -264,6 +270,70 @@ fieldset { border: 0; margin: 0; padding: 0; }
 .wins-count { min-width: 2ch; text-align: right; font-family: var(--font-display); font-weight: var(--weight-bold); font-size: var(--text-2xl); font-variant-numeric: tabular-nums; }
 .tile-foot { margin: 0; }
 
+/* ---- Keep score (Skull King, round by round) ---- */
+/* Rounds to play: a tile per round, gold when playing, dashed when skipped (like .player-tile). */
+.round-presets { padding-left: 0; }
+.round-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--space-2-5); }
+.round-tile {
+  min-height: 64px; padding: var(--space-1-5) 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  font-family: var(--font-display); font-weight: var(--weight-bold); font-size: var(--text-3xl); line-height: 1;
+}
+.round-tile[aria-pressed="true"] { background: var(--highlight); }
+.round-tile[aria-pressed="false"] { background: transparent; border-style: dashed; border-color: var(--faint); color: var(--muted); }
+.round-tile-note { font-family: var(--font-body); font-size: var(--text-2xs); font-weight: var(--weight-bold); margin-top: var(--space-1); }
+/* Progress through the rounds: done in ink, the current one coral. */
+.round-pips { list-style: none; margin: 0 0 0 auto; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.round-pips li { width: 12px; height: 12px; border-radius: var(--radius-round); border: var(--border-thin); background: var(--surface); }
+.round-pips li.done { background: var(--ink); }
+.round-pips li.current { background: var(--primary); }
+.log-title-note { font-size: var(--text-xl); color: var(--muted); }
+/* Phone: running totals as a row of chips that scrolls sideways; the leader in gold. */
+.standings { list-style: none; margin: 0; display: flex; gap: var(--space-2); overflow-x: auto; padding: var(--space-0-5) var(--space-1) var(--space-1-5) var(--space-0-5); scrollbar-width: none; }
+.stand {
+  flex: none; display: flex; align-items: center; gap: var(--space-1-5); min-height: 36px; padding: 0 var(--space-3);
+  border: var(--border-thin); border-radius: var(--radius-panel); background: var(--surface);
+  font-weight: var(--weight-heavy); font-size: var(--text-sm); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.stand.win { background: var(--highlight); border-width: var(--border-width); box-shadow: var(--shadow-xs); }
+/* One player in a round: a stripe of their colour, name and points on top, controls below. */
+.score-row { display: flex; background: var(--surface); border: var(--border); border-radius: var(--radius-control); overflow: hidden; }
+.score-row-stripe { width: 14px; flex: none; border-right: var(--border-thin); }
+.score-row-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2-5); padding: var(--space-3) var(--space-3) var(--space-3) var(--space-3-5); }
+.score-row-line { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-2-5); min-height: var(--tap); }
+.score-row-line:first-child:not(:only-child) { min-height: 0; }
+.score-row-name { font-weight: var(--weight-heavy); font-size: var(--text-lg); overflow-wrap: anywhere; }
+.score-row-points { margin-left: auto; font-family: var(--font-display); font-weight: var(--weight-bold); font-size: var(--text-3xl); font-variant-numeric: tabular-nums; }
+.score-row-count { display: flex; align-items: center; gap: var(--space-2-5); margin-left: auto; }
+.counter-label { font-size: var(--text-sm); font-weight: var(--weight-bold); color: var(--muted); white-space: nowrap; }
+/* Opens the bonus sheet. A bonus that's set turns green (plus) or red (minus, like a negative score). */
+.bonus-btn {
+  display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--space-3); white-space: nowrap;
+  border: var(--border-thin); border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow-xs);
+  font-weight: var(--weight-heavy); font-size: var(--text-xs); color: var(--ink); cursor: pointer;
+  transition: transform var(--press), box-shadow var(--press);
+}
+.bonus-btn:active { transform: translate(2px, 2px); box-shadow: none; }
+.bonus-btn.plus { background: var(--green); }
+.bonus-btn.minus { background: var(--danger); color: var(--on-ink); }
+/* − value + for bids and tricks: big targets for use at the table. */
+.counter { display: flex; align-items: center; gap: var(--space-0-5); flex: none; }
+.counter button {
+  width: var(--tap); height: var(--tap); border: var(--border-thin); border-radius: var(--radius-sm); background: var(--surface);
+  font-weight: var(--weight-heavy); font-size: var(--text-2xl); line-height: 1; cursor: pointer;
+}
+.counter button:disabled { border-style: dashed; border-color: var(--faint); color: var(--faint); cursor: default; }
+.counter output { min-width: 2ch; text-align: center; font-family: var(--font-display); font-weight: var(--weight-bold); font-size: var(--text-4xl); font-variant-numeric: tabular-nums; }
+.tricks-check {
+  display: flex; justify-content: space-between; gap: var(--space-2); padding: var(--space-2-5) var(--space-3-5); font-weight: var(--weight-heavy);
+  border: var(--border-width) dashed var(--faint); border-radius: var(--radius-control); font-variant-numeric: tabular-nums;
+}
+.tricks-check.over { border-style: solid; border-color: var(--danger); color: var(--danger); }
+.back-link { display: block; margin: var(--space-1) auto 0; }
+.live-side { width: 320px; flex: none; flex-direction: column; }
+/* A game being kept on this device: a card with a thicker outline and bigger shadow so it stands out on Home. */
+.in-progress { border-width: var(--border-width-thick); box-shadow: var(--shadow-lg); }
+.in-progress-meta { margin: 0; font-weight: var(--weight-heavy); }
+
 /* ---- Responsive ---- */
 .only-desktop { display: none; }
 @media (min-width: 900px) {
@@ -286,7 +356,7 @@ fieldset { border: 0; margin: 0; padding: 0; }
   .wins-track { height: 24px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .btn { transition: none; }
+  .btn, .bonus-btn, .sign-toggle { transition: none; }
 }
 
 /* ---- Player colour sheet ---- */

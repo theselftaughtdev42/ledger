@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import PlayCard from "../components/PlayCard";
+import InProgressCard from "../live/InProgressCard";
+import { loadLive } from "../live/skullKing";
 import { useMe } from "../me";
 import { useData } from "../useData";
 
@@ -12,6 +14,8 @@ export default function Home() {
   const error = plays.error || players.error;
 
   const [removeError, setRemoveError] = useState<string | null>(null);
+  // A game being scored on this device, so it can be picked up again.
+  const [live, setLive] = useState(loadLive);
 
   async function remove(id: number) {
     setRemoveError(null);
@@ -27,14 +31,20 @@ export default function Home() {
     <div className="home">
       <div className="section-head">
         <h1 className="section-title">Results</h1>
-        <Link to="/log" className="btn btn-primary only-desktop">
-          + Log a game
-        </Link>
+        <div className="head-actions only-desktop">
+          <Link to="/keep-score" className="btn">
+            Keep score
+          </Link>
+          <Link to="/log" className="btn btn-primary">
+            + Log a game
+          </Link>
+        </div>
       </div>
       {(error || removeError) && <p className="error">{error || removeError}</p>}
       {plays.data && players.data && (
-        plays.data.length ? (
+        plays.data.length || live ? (
           <div className="cards">
+            {live && <InProgressCard game={live} players={players.data} onAbandon={() => setLive(null)} />}
             {plays.data.map((p) => (
               <PlayCard
                 key={p.id}
@@ -51,6 +61,9 @@ export default function Home() {
         )
       )}
       <div className="log-fab only-phone">
+        <Link to="/keep-score" className="btn btn-block">
+          Keep score
+        </Link>
         <Link to="/log" className="btn btn-primary btn-block">
           + Log a game
         </Link>
