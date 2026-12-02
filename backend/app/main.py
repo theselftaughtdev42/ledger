@@ -227,8 +227,37 @@ def list_plays(db: DB):
     return [_play_out(p, ids) for p in plays]
 
 
+def _check_round_sheet(game: models.Game, body: schemas.PlayIn) -> None:
+    """A round sheet must belong to the result it's posted with: same players, and
+    each player's points over the rounds add up to their score. The rules of the
+    game itself are the scorer's business (bonuses are typed freely)."""
+    # Keep score adds up points, so (like the app) only where the highest score wins.
+    if game.scoring_type != "highest_score":
+        raise HTTPException(422, f"{game.name} isn't won by the highest score, so it can't be scored round by round")
+    scores = {r.player_id: r.score for r in body.results}
+    for n, rnd in enumerate(body.rounds or [], start=1):
+        for field in ("bids", "tricks", "bonus", "points"):
+            strangers = set(getattr(rnd, field)) - set(scores)
+            if strangers:
+                raise HTTPException(422, f"Round {n} has {field} for players not in the result: {sorted(strangers)}")
+        if set(rnd.points) != set(scores):
+            raise HTTPException(422, f"Round {n} needs points for every player")
+    for pid, score in scores.items():
+        total = sum(rnd.points[pid] for rnd in body.rounds or [])
+        if total != score:
+            raise HTTPException(422, f"Player {pid}'s rounds add up to {total}, not their score of {score}")
+
+
+def _play_by_live_id(db: Session, live_id: str) -> models.Play | None:
+    return db.scalar(select(models.Play).where(models.Play.live_id == live_id))
+
+
 @api.post("/plays", response_model=schemas.PlayOut, status_code=201)
-def create_play(body: schemas.PlayIn, db: DB):
+def create_play(body: schemas.PlayIn, db: DB, response: Response):
+    if body.live_id is not None and (saved := _play_by_live_id(db, body.live_id)):
+        # This game was saved already (the reply to the first post was lost).
+        response.status_code = 200
+        return _play_out(saved, _all_player_ids(db))
     game = _get_or_404(db, models.Game, body.game_id, "Game")
     player_ids = [r.player_id for r in body.results]
     if len(set(player_ids)) != len(player_ids):
@@ -241,12 +270,13 @@ def create_play(body: schemas.PlayIn, db: DB):
         outcomes = SCORING_TYPES[game.scoring_type].resolve(body.results)
     except ResultError as e:
         raise HTTPException(422, str(e))
-    if body.rounds is not None and SCORING_TYPES[game.scoring_type].entry != "scores":
-        raise HTTPException(422, f"{game.name} doesn't record scores, so it can't be scored round by round")
+    if body.rounds is not None:
+        _check_round_sheet(game, body)
     play = models.Play(
         game=game,
         played_on=body.played_on,
         rounds=None if body.rounds is None else [r.model_dump() for r in body.rounds],
+        live_id=body.live_id,
         results=[
             models.Result(
                 player_id=r.player_id,
@@ -258,7 +288,16 @@ def create_play(body: schemas.PlayIn, db: DB):
         ],
     )
     db.add(play)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # The same live game, posted twice at once: the other request saved it.
+        db.rollback()
+        saved = _play_by_live_id(db, body.live_id) if body.live_id else None
+        if saved is None:
+            raise
+        response.status_code = 200
+        return _play_out(saved, _all_player_ids(db))
     db.refresh(play)
     return _play_out(play, _all_player_ids(db))
 

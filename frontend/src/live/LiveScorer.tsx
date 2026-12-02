@@ -85,6 +85,7 @@ export default function LiveScorer() {
         played_on: g.playedOn,
         results: g.playerIds.map((id) => ({ player_id: id, score: t[id] })),
         rounds: roundsForServer(g),
+        live_id: g.id,
       });
       clearLive();
       setSaved(play);

@@ -36,6 +36,8 @@ class Play(Base):
     # The raw round-by-round sheet for games scored live (see schemas.RoundIn), kept as
     # it was entered for later use. None for games logged with final scores only.
     rounds: Mapped[list | None] = mapped_column(JSON)
+    # The device's id for a game scored live, so posting it twice saves it once.
+    live_id: Mapped[str | None] = mapped_column(String(64), unique=True, index=True)
 
     game: Mapped[Game] = relationship()
     results: Mapped[list["Result"]] = relationship(

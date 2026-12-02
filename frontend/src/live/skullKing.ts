@@ -8,6 +8,8 @@ import type { Round } from "../api";
  */
 export type LiveGame = {
   version: 1;
+  /** Sent with the result, so a retry after a lost reply doesn't save the game twice. */
+  id: string;
   gameId: number;
   gameName: string;
   playedOn: string;
@@ -58,6 +60,7 @@ export function newGame(gameId: number, gameName: string, playedOn: string, play
   const zeros = () => Object.fromEntries(playerIds.map((id) => [id, 0]));
   return {
     version: 1,
+    id: newId(),
     gameId,
     gameName,
     playedOn,
@@ -86,6 +89,12 @@ export function ranked(game: LiveGame, t: Record<number, number>) {
     .map((id) => ({ id, total: t[id], lead: started && t[id] === best }));
 }
 
+/** A random id. randomUUID only exists on https and localhost, so there's a fallback. */
+export function newId(): string {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 const KEY = "ledger.liveGame";
 
 // Storage can throw (private mode, blocked site data), so every access is guarded.
@@ -93,7 +102,13 @@ export function loadLive(): LiveGame | null {
   try {
     const raw = localStorage.getItem(KEY);
     const g = raw ? (JSON.parse(raw) as LiveGame) : null;
-    return g && g.version === 1 && Array.isArray(g.rounds) && g.rounds.length ? g : null;
+    if (!(g && g.version === 1 && Array.isArray(g.rounds) && g.rounds.length)) return null;
+    // Games started before ids get one now, and keep it.
+    if (!g.id) {
+      g.id = newId();
+      saveLive(g);
+    }
+    return g;
   } catch {
     return null;
   }

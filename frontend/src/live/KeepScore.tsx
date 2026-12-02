@@ -23,6 +23,8 @@ export default function KeepScore() {
   const [away, setAway] = useState<Set<number>>(new Set());
   const [rounds, setRounds] = useState<number[]>(ALL_ROUNDS);
   const [problem, setProblem] = useState<string | null>(null);
+  // Starting over a game in progress throws it away, so that takes a second tap.
+  const [replacing, setReplacing] = useState(false);
 
   const error = players.error || games.error;
   if (error) return <p className="error">{error}</p>;
@@ -53,6 +55,7 @@ export default function KeepScore() {
     if (playing.length < 2) return setProblem("At least two people need to play.");
     if (!rounds.length) return setProblem("Pick at least one round.");
     if (!playedOn) return setProblem("Pick the date.");
+    if (inProgress && !replacing) return setReplacing(true);
     const live = newGame(game.id, game.name, playedOn, playing.map((p) => p.id), rounds);
     saveLive(live);
     // Also handed over directly, in case this browser can't store it.
@@ -72,7 +75,14 @@ export default function KeepScore() {
           <p className="muted log-sub">Score Skull King round by round as you play. Ledger does the maths.</p>
           {inProgress && (
             <div className="log-step">
-              <InProgressCard game={inProgress} players={all} onAbandon={() => setInProgress(null)} />
+              <InProgressCard
+                game={inProgress}
+                players={all}
+                onAbandon={() => {
+                  setInProgress(null);
+                  setReplacing(false);
+                }}
+              />
             </div>
           )}
           <form className="log-step" onSubmit={start}>
@@ -125,18 +135,31 @@ export default function KeepScore() {
             </label>
             <p className="muted small">
               Scores are kept on this device as you go, so a dropped signal or a reload won't lose them.
-              {inProgress && ` Starting replaces the ${inProgress.gameName} game in progress.`}
             </p>
             {problem && (
               <p className="error" role="alert">
                 {problem}
               </p>
             )}
-            <div className="log-actions">
-              <button type="submit" className="btn btn-primary btn-block">
-                Start: {playing.length} players, {rounds.length} round{rounds.length === 1 ? "" : "s"}
-              </button>
-            </div>
+            {replacing && inProgress ? (
+              <div className="log-actions">
+                <p className="error" role="alert">
+                  Starting a new game throws away the {inProgress.gameName} game in progress. Its scores won't be saved.
+                </p>
+                <button type="submit" className="btn btn-danger btn-block">
+                  Throw it away and start
+                </button>
+                <button type="button" className="link muted back-link" onClick={() => setReplacing(false)}>
+                  Keep the game in progress
+                </button>
+              </div>
+            ) : (
+              <div className="log-actions">
+                <button type="submit" className="btn btn-primary btn-block">
+                  Start: {playing.length} players, {rounds.length} round{rounds.length === 1 ? "" : "s"}
+                </button>
+              </div>
+            )}
           </form>
         </section>
       </div>

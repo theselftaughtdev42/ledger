@@ -38,6 +38,8 @@ export type NewPlay = {
   played_on: string;
   results: { player_id: number; score?: number; won?: boolean }[];
   rounds?: Round[];
+  /** A live game's id: posting the same one again returns the play already saved. */
+  live_id?: string;
 };
 
 export type WinsRow = { player_id: number; name: string; color: string | null; wins: number; played: number };
