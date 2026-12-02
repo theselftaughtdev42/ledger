@@ -361,7 +361,7 @@ function BonusSheet({ player, round, value, onClose, onSave }: { player: Player;
           <label htmlFor="bonus" className="grow">
             Bonus points
           </label>
-          <button type="button" className="sign-toggle" aria-label="Make it negative or positive" onClick={flip}>
+          <button type="button" className="sign-toggle" aria-label="Negative (a penalty)" aria-pressed={text.startsWith("-")} onClick={flip}>
             ±
           </button>
           <input

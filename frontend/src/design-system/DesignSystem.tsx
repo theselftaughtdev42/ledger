@@ -281,8 +281,14 @@ function Components() {
           <div className="player-row">
             <span className="dot" style={{ background: player(1).color ?? undefined }} />
             <span className="grow">Alex</span>
-            <button type="button" className="sign-toggle">±</button>
+            <button type="button" className="sign-toggle" aria-pressed="false">±</button>
             <input className="score-input" defaultValue="150" aria-label="Alex's score" />
+          </div>
+          <div className="player-row">
+            <span className="dot" style={{ background: player(4).color ?? undefined }} />
+            <span className="grow">Priya</span>
+            <button type="button" className="sign-toggle" aria-pressed="true">±</button>
+            <input className="score-input neg" defaultValue="-20" aria-label="Priya's score" />
           </div>
           <div className="winner-box"><span>Winning</span><span>Alex · 150</span></div>
         </div>

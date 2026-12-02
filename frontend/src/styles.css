@@ -159,10 +159,14 @@ button, input, select { font: inherit; color: inherit; }
 }
 .recap-value { font-weight: var(--weight-heavy); }
 .score-input.big { width: 110px; min-height: 48px; font-size: var(--text-2xl); }
+/* Flips a score between plus and minus (phone number pads often have no minus key). Red while the number is negative. */
 .sign-toggle {
-  min-width: var(--tap); min-height: var(--tap); border: 0; border-radius: var(--radius-sm); background: transparent;
-  font-weight: var(--weight-heavy); font-size: var(--text-2xl); color: var(--muted); cursor: pointer;
+  flex: none; min-width: var(--tap); min-height: var(--tap); padding: 0 var(--space-2); border: var(--border-thin); border-radius: var(--radius-sm);
+  background: var(--surface); box-shadow: var(--shadow-xs); font-weight: var(--weight-heavy); font-size: var(--text-2xl); line-height: 1;
+  color: var(--ink); cursor: pointer; transition: transform var(--press), box-shadow var(--press);
 }
+.sign-toggle:active { transform: translate(2px, 2px); box-shadow: none; }
+.sign-toggle[aria-pressed="true"] { background: var(--danger); color: var(--on-ink); }
 .log-title:focus, .winner-title:focus { outline: none; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Phone: keep focused fields clear of the sticky button bar. */
@@ -352,7 +356,7 @@ fieldset { border: 0; margin: 0; padding: 0; }
   .wins-track { height: 24px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .btn, .bonus-btn { transition: none; }
+  .btn, .bonus-btn, .sign-toggle { transition: none; }
 }
 
 /* ---- Player colour sheet ---- */

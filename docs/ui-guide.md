@@ -81,6 +81,7 @@ Winners look the same everywhere: gold plus the `<Crown />` icon (from `componen
 - `.dot` is a player's colour, always outlined. `.dot.big` is the larger version.
 - `.tag` is a small gold label.
 - `.stepper` shows the steps in Log a game.
+- `.sign-toggle` is the ± button next to a score input, because phone number pads often have no minus key. It's pressed (`aria-pressed`, red) while the number is negative.
 - `.field` is a label above an input.
 - `.muted`, `.small`, `.neg`, `.error` and `.visually-hidden` are text helpers.
 
