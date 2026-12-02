@@ -292,7 +292,7 @@ fieldset { border: 0; margin: 0; padding: 0; }
 }
 .stand.win { background: var(--highlight); border-width: var(--border-width); box-shadow: var(--shadow-xs); }
 .row-meta { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; font-weight: var(--weight-heavy); }
-.row-meta .small { font-weight: var(--weight-bold); }
+.row-meta .small { font-weight: var(--weight-bold); white-space: nowrap; }
 .row-meta-line { display: flex; align-items: center; gap: var(--space-2); margin: var(--space-1) 0 var(--space-1-5); }
 /* Opens the bonus sheet. A bonus that's set turns green (plus) or red (minus, like a negative score). */
 .bonus-btn {
