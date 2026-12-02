@@ -291,13 +291,20 @@ fieldset { border: 0; margin: 0; padding: 0; }
   font-weight: var(--weight-heavy); font-size: var(--text-sm); font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .stand.win { background: var(--highlight); border-width: var(--border-width); box-shadow: var(--shadow-xs); }
-.row-meta {
-  display: flex; flex-direction: column; align-items: flex-start; min-height: var(--tap); justify-content: center;
-  background: none; border: 0; padding: 0; text-align: left; font-weight: var(--weight-heavy); cursor: pointer;
-}
+.row-meta { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; font-weight: var(--weight-heavy); }
 .row-meta .small { font-weight: var(--weight-bold); }
+.row-meta-line { display: flex; align-items: center; gap: var(--space-2); margin: var(--space-1) 0 var(--space-1-5); }
+/* Opens the bonus sheet. A bonus that's set turns green (plus) or red (minus, like a negative score). */
+.bonus-btn {
+  display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--space-3); white-space: nowrap;
+  border: var(--border-thin); border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow-xs);
+  font-weight: var(--weight-heavy); font-size: var(--text-xs); color: var(--ink); cursor: pointer;
+  transition: transform var(--press), box-shadow var(--press);
+}
+.bonus-btn:active { transform: translate(2px, 2px); box-shadow: none; }
+.bonus-btn.plus { background: var(--green); }
+.bonus-btn.minus { background: var(--danger); color: var(--on-ink); }
 .round-points { min-width: 4ch; text-align: right; font-weight: var(--weight-heavy); font-variant-numeric: tabular-nums; }
-.bonus-tag { font-size: var(--text-2xs); font-weight: var(--weight-heavy); color: var(--ink); border: var(--border-thin); border-radius: var(--radius-sm); padding: 0 var(--space-1-5); }
 /* − value + for bids and tricks: big targets for use at the table. */
 .counter { display: flex; align-items: center; gap: var(--space-0-5); flex: none; }
 .counter button {
@@ -339,7 +346,7 @@ fieldset { border: 0; margin: 0; padding: 0; }
   .wins-track { height: 24px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .btn { transition: none; }
+  .btn, .bonus-btn { transition: none; }
 }
 
 /* ---- Player colour sheet ---- */

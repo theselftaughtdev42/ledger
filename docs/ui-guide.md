@@ -72,7 +72,8 @@ Winners look the same everywhere: gold plus the `<Crown />` icon (from `componen
 - `.round-pips` shows progress through the rounds: done in ink, the current one coral.
 - `.standings` is a row of `.stand` chips with the running totals on a phone. The leader gets `.win` (gold and the crown). On desktop the same totals sit in a `.scores` card beside the round.
 - `.counter` is the − value + stepper for bids and tricks. At the limits its button goes dashed.
-- In a `.player-row`, `.row-meta` is the tappable name (it opens the bonus sheet), `.round-points` the round's points and `.bonus-tag` a typed bonus.
+- In a `.player-row`, `.row-meta` holds the name and, on its `.row-meta-line`, the bid and a `.bonus-btn`. `.round-points` is the round's points.
+- `.bonus-btn` opens the bonus sheet. Once a bonus is set it shows the value: `.plus` is green (it adds points) and `.minus` is red (a negative score, like `.neg`).
 - `.tricks-check` adds up the tricks. `.over` turns it red when there are more tricks than cards.
 - `.in-progress` is the card for a game being kept on this device, with a thicker outline and bigger shadow.
 

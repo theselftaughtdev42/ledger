@@ -150,12 +150,13 @@ export default function LiveScorer() {
                       <span className="grow" id={`who-${p.id}`}>{p.name}</span>
                     ) : (
                       <>
-                        <button type="button" className="row-meta grow" onClick={() => setBonusFor(p)} aria-label={`${p.name}: add a bonus`}>
+                        <div className="row-meta grow">
                           <span id={`who-${p.id}`}>{p.name}</span>
-                          <span className="small muted">
-                            Bid {round.bids[p.id] ?? 0} · {bonus ? <span className="bonus-tag">{signed(bonus)} bonus</span> : "+ bonus"}
+                          <span className="row-meta-line">
+                            <span className="small muted">Bid {round.bids[p.id] ?? 0}</span>
+                            <BonusButton name={p.name} bonus={bonus} onClick={() => setBonusFor(p)} />
                           </span>
-                        </button>
+                        </div>
                         <span className={`round-points ${pts < 0 ? "neg" : ""}`}>{signed(pts)}</span>
                       </>
                     )}
@@ -184,7 +185,7 @@ export default function LiveScorer() {
                 ? "Set everyone's bid, then count the tricks once the round is played."
                 : tooMany
                   ? `That's more tricks than the ${round.cards} dealt. Check the counts.`
-                  : "Tap a name to add a bonus or penalty: any number, plus or minus. It always counts."}
+                  : "Tap ± Bonus to add a bonus or penalty: any number, plus or minus. It always counts."}
             </p>
             {!stored && (
               <p className="error" role="alert">
@@ -267,6 +268,20 @@ export function Standings({ game, players, upTo, className = "" }: { game: LiveG
         </li>
       ))}
     </ol>
+  );
+}
+
+/** Opens the bonus sheet. Once a bonus is set it shows it: green for a bonus, red for a penalty. */
+export function BonusButton({ name, bonus, onClick }: { name: string; bonus: number; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      className={`bonus-btn ${bonus > 0 ? "plus" : bonus < 0 ? "minus" : ""}`}
+      aria-label={bonus ? `${name}'s bonus: ${signed(bonus)}. Change it` : `Add a bonus or penalty for ${name}`}
+      onClick={onClick}
+    >
+      {bonus ? `${signed(bonus)} bonus` : "± Bonus"}
+    </button>
   );
 }
 

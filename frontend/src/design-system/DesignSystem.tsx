@@ -3,7 +3,7 @@ import type { Play, Player } from "../api";
 import PlayCard, { Crown } from "../components/PlayCard";
 import WinnerScreen from "../log/WinnerScreen";
 import InProgressCard from "../live/InProgressCard";
-import { Counter, Standings } from "../live/LiveScorer";
+import { BonusButton, Counter, Standings } from "../live/LiveScorer";
 import RoundsPicker from "../live/RoundsPicker";
 import { newGame } from "../live/skullKing";
 import { useSheet } from "../useSheet";
@@ -312,12 +312,20 @@ function Components() {
         <div className="stack-8">
           <div className="player-row">
             <span className="dot" style={{ background: player(2).color ?? undefined }} />
-            <button type="button" className="row-meta grow">
+            <div className="row-meta grow">
               <span>Sam</span>
-              <span className="small muted">Bid 1 · <span className="bonus-tag">+30 bonus</span></span>
-            </button>
+              <span className="row-meta-line">
+                <span className="small muted">Bid 1</span>
+                <BonusButton name="Sam" bonus={30} onClick={() => {}} />
+              </span>
+            </div>
             <span className="round-points">+50</span>
             <Counter label="Sam's tricks" value={count} max={3} onChange={setCount} />
+          </div>
+          <div className="ds-row">
+            <BonusButton name="Alex" bonus={0} onClick={() => {}} />
+            <BonusButton name="Jo" bonus={20} onClick={() => {}} />
+            <BonusButton name="Priya" bonus={-10} onClick={() => {}} />
           </div>
           <div className="tricks-check"><span>Tricks counted</span><span>3 of 3 ✓</span></div>
           <div className="tricks-check over"><span>Tricks counted</span><span>4 of 3</span></div>
