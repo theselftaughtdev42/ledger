@@ -5,14 +5,18 @@ import { PLAYERS } from "./api";
 
 export async function startGame(page: Page, rounds: number[]) {
   await page.goto("/keep-score");
-  await expect(page.getByRole("heading", { name: "Keep score" })).toBeVisible();
-  // Only asked when more than one game can be scored live.
-  const pick = page.getByRole("group", { name: "Game" }).getByRole("button", { name: "Skull King" });
-  if (await pick.isVisible()) await pick.click();
+  await pickSkullKing(page);
   await onlyPlaying(page, "Who's playing");
   await pickRounds(page, rounds);
   await page.getByRole("button", { name: new RegExp(`^Start: 3 players, ${rounds.length} rounds?$`) }).click();
   await expect(page.getByRole("heading", { name: new RegExp(`^Round ${rounds[0]}\\b`) })).toBeVisible();
+}
+
+/** Opens Keep score with Skull King picked. The game is only asked when more than one can be scored live. */
+export async function pickSkullKing(page: Page) {
+  await expect(page.getByRole("heading", { name: "Keep score" })).toBeVisible();
+  const pick = page.getByRole("group", { name: "Game" }).getByRole("button", { name: "Skull King" });
+  if (await pick.isVisible()) await pick.click();
 }
 
 /** Marks everyone but the seeded players as away, whoever else other tests have added. */

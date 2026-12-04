@@ -6,6 +6,7 @@ from sqlalchemy.pool import StaticPool
 from app import auth
 from app import db as db_module
 from app.db import Base, make_engine
+from app.game_modules import sync_games
 from app.main import app
 
 
@@ -23,6 +24,12 @@ def client():
     app.dependency_overrides[db_module.get_session] = override
     app.dependency_overrides[auth.current_user] = lambda: auth.User(username="tdawg", is_admin=True)
     with TestClient(app) as c:
+        # The app links built-in games on start; tests start empty and call this when they want it.
+        def sync():
+            with TestSession() as s:
+                sync_games(s)
+
+        c.sync = sync  # type: ignore[attr-defined]
         yield c
     app.dependency_overrides.clear()
 
@@ -32,7 +39,14 @@ def add_players(client, *names):
 
 
 def add_skull_king(client):
+    """A hand-made game called Skull King, as groups had before it was built in."""
     return client.post("/api/games", json={"name": "Skull King"}).json()["id"]
+
+
+def built_in_skull_king(client):
+    gid = add_skull_king(client)
+    client.sync()
+    return gid
 
 
 def test_player_crud(client):
@@ -314,94 +328,119 @@ def test_stats_when_nothing_played(client):
     ("patch", "/api/players/{}"),
     ("delete", "/api/players/{}"),
     ("put", "/api/games/{}"),
+    ("patch", "/api/games/{}"),
     ("delete", "/api/games/{}"),
 ])
 def test_out_of_range_ids_are_rejected_not_crashes(client, method, path):
     # 2**63 doesn't fit in a SQLite integer and used to raise OverflowError (a 500).
-    body = {} if method == "delete" else {"json": {"name": "X"}}
+    body = {} if method == "delete" else {"json": {"name": "X", "enabled": True}}
     for bad in [2**63, 0, -1]:
         assert getattr(client, method)(path.format(bad), **body).status_code == 422, (path, bad)
     assert getattr(client, method)(path.format(2**63 - 1), **body).status_code == 404
 
 
-def test_score_keeper_round_sheet_is_kept_with_the_result(client):
-    a, b = add_players(client, "A", "B")
-    gid = add_skull_king(client)
-    rounds = [
-        {"cards": 1, "bids": {a: 1, b: 0}, "tricks": {a: 1, b: 0}, "bonus": {}, "points": {a: 20, b: 10}},
-        {"cards": 5, "bids": {a: 2, b: 0}, "tricks": {a: 1, b: 4}, "bonus": {a: -5}, "points": {a: -15, b: -50}},
-    ]
-    r = client.post("/api/plays", json={
-        "game_id": gid, "played_on": "2026-12-02", "rounds": rounds,
-        "results": [{"player_id": a, "score": 5}, {"player_id": b, "score": -40}],
-    })
-    assert r.status_code == 201
-    assert _summary(r.json()) == [("A", 5, 1, True), ("B", -40, 2, False)]
-    listed = client.get("/api/plays").json()[0]
-    assert listed["rounds"][1]["bonus"] == {str(a): -5}  # JSON keys come back as strings
-    assert listed["rounds"][1]["cards"] == 5
-    # Plays logged with final scores only have no sheet.
-    plain = _play(client, gid, [{"player_id": a, "score": 1}, {"player_id": b, "score": 2}]).json()
-    assert plain["rounds"] is None
+def _round(cards, label=None, **players):
+    """A Skull King round: players given as name=(bid, tricks, bonus, points)."""
+    return {
+        "label": label or f"Round {cards}",
+        "meta": {"cards": cards},
+        "inputs": {p: {"bid": b, "tricks": t, "bonus": x} for p, (b, t, x, _) in players.items()},
+        "points": {p: pts for p, (_, _, _, pts) in players.items()},
+    }
 
 
-@pytest.mark.parametrize("scoring_type", ["pick_winner", "lowest_score"])
-def test_round_sheet_needs_a_highest_score_game(client, scoring_type):
-    a, b = add_players(client, "A", "B")
-    gid = client.post("/api/games", json={"name": "Other", "scoring_type": scoring_type}).json()["id"]
-    results = (
-        [{"player_id": a, "won": True}, {"player_id": b}]
-        if scoring_type == "pick_winner"
-        else [{"player_id": a, "score": 0}, {"player_id": b, "score": 0}]
-    )
-    r = client.post("/api/plays", json={
-        "game_id": gid, "played_on": "2026-12-02", "rounds": [{"cards": 1, "points": {a: 0, b: 0}}],
-        "results": results,
-    })
-    assert r.status_code == 422
+def _sheet(*rounds, module="skull_king", version=1):
+    return {"module": module, "version": version, "rounds": list(rounds)}
 
 
-@pytest.mark.parametrize("rounds, scores", [
-    # The points don't add up to the scores.
-    ([{"cards": 1, "points": {"a": 20, "b": 10}}], {"a": 20, "b": 0}),
-    # A player in the round sheet who isn't in the result.
-    ([{"cards": 1, "points": {"a": 20, "b": 10}, "bids": {"a": 1, "b": 0, 999: 1}}], {"a": 20, "b": 10}),
-    # Points missing for a player.
-    ([{"cards": 1, "points": {"a": 20}}], {"a": 20, "b": 0}),
-    # More tricks than cards dealt, in total or for one player.
-    ([{"cards": 2, "tricks": {"a": 2, "b": 1}, "points": {"a": 0, "b": 0}}], {"a": 0, "b": 0}),
-    ([{"cards": 2, "bids": {"a": 3}, "points": {"a": 0, "b": 0}}], {"a": 0, "b": 0}),
-    # Negative counts, and bonuses bigger than the sheet allows.
-    ([{"cards": 2, "tricks": {"a": -1}, "points": {"a": 0, "b": 0}}], {"a": 0, "b": 0}),
-    ([{"cards": 2, "bonus": {"a": 10000}, "points": {"a": 0, "b": 0}}], {"a": 0, "b": 0}),
-])
-def test_round_sheet_must_match_the_result(client, rounds, scores):
-    r = _live_raw(client, rounds, scores)
-    assert r.status_code == 422, r.json()
-    assert client.get("/api/plays").json() == []
+def _ids(value, ids):
+    """Swaps player names for ids in the keys of a sheet's maps."""
+    if isinstance(value, dict):
+        return {ids.get(k, k): _ids(v, ids) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_ids(v, ids) for v in value]
+    return value
 
 
-def _live_raw(client, rounds, scores):
-    """Posts a round sheet written with players "a" and "b" (other keys are used as they are)."""
-    a, b = add_players(client, "A", "B")
-    gid = add_skull_king(client)
-    ids = {"a": a, "b": b}
-    sheet = [
-        {k: ({ids.get(p, p): n for p, n in v.items()} if isinstance(v, dict) else v) for k, v in r.items()}
-        for r in rounds
-    ]
+def _post_sheet(client, gid, sheet, scores):
+    ids = dict(zip(["a", "b"], add_players(client, "A", "B")))
     return client.post("/api/plays", json={
-        "game_id": gid, "played_on": "2026-12-02", "rounds": sheet,
+        "game_id": gid, "played_on": "2026-12-02", "sheet": _ids(sheet, ids),
         "results": [{"player_id": ids[k], "score": v} for k, v in scores.items()],
     })
 
 
+GOOD = _sheet(_round(1, a=(1, 1, 0, 20), b=(0, 0, 0, 10)), _round(5, a=(2, 1, -5, -15), b=(0, 4, 0, -50)))
+
+
+def test_a_sheet_is_kept_with_the_result(client):
+    gid = built_in_skull_king(client)
+    r = _post_sheet(client, gid, GOOD, {"a": 5, "b": -40})
+    assert r.status_code == 201, r.json()
+    assert _summary(r.json()) == [("A", 5, 1, True), ("B", -40, 2, False)]
+    listed = client.get("/api/plays").json()[0]
+    assert listed["sheet"]["module"] == "skull_king"
+    assert listed["sheet"]["rounds"][1]["meta"] == {"cards": 5}
+    a = r.json()["results"][0]["player_id"]
+    assert listed["sheet"]["rounds"][1]["inputs"][str(a)] == {"bid": 2, "tricks": 1, "bonus": -5}
+    # Plays logged with final scores only have no sheet.
+    b = r.json()["results"][1]["player_id"]
+    plain = _play(client, gid, [{"player_id": a, "score": 1}, {"player_id": b, "score": 2}]).json()
+    assert plain["sheet"] is None
+
+
+@pytest.mark.parametrize("scoring_type", ["highest_score", "lowest_score", "pick_winner"])
+def test_a_sheet_is_refused_for_a_game_that_isnt_built_in(client, scoring_type):
+    gid = client.post("/api/games", json={"name": "Catan", "scoring_type": scoring_type}).json()["id"]
+    r = _post_sheet(client, gid, GOOD, {"a": 5, "b": -40})
+    assert r.status_code == 422
+    if scoring_type == "highest_score":
+        assert "isn't a built-in game" in r.json()["detail"]
+    assert client.get("/api/plays").json() == []
+
+
+def test_a_sheet_is_refused_once_the_games_module_is_gone(client):
+    gid = built_in_skull_king(client)
+    from app.game_modules import REGISTRY
+
+    module = REGISTRY.pop("skull_king")
+    try:
+        assert client.get("/api/games").json()[0]["keeps_score"] is False
+        assert _post_sheet(client, gid, GOOD, {"a": 5, "b": -40}).status_code == 422
+    finally:
+        REGISTRY["skull_king"] = module
+
+
+@pytest.mark.parametrize("sheet, scores, message", [
+    (GOOD, {"a": 5, "b": -39}, "add up to -40, not their score of -39"),
+    (_sheet(_round(1, a=(1, 1, 0, 25), b=(0, 0, 0, 10))), {"a": 25, "b": 10}, "scores 20, not 25"),
+    (_sheet(_round(1, a=(1, 1, 0, 20))), {"a": 20, "b": 0}, "exactly the players in the result"),
+    (_sheet(_round(1, a=(1, 1, 0, 20), b=(0, 0, 0, 10), **{"999": (0, 0, 0, 10)})), {"a": 20, "b": 10}, "exactly the players"),
+    (_sheet(_round(2, a=(1, 2, 0, -10), b=(0, 1, 0, -20))), {"a": -10, "b": -20}, "More tricks were won than the 2 cards"),
+    (_sheet(_round(2, a=(3, 0, 0, -30), b=(0, 0, 0, 20))), {"a": -30, "b": 20}, "more than the 2 cards dealt"),
+    (_sheet(_round(2, a=(0, 0, 10000, 10020), b=(0, 0, 0, 20))), {"a": 10020, "b": 20}, "bonus must be from -9999 to 9999"),
+    (_sheet(_round(2, a=(0, -1, 0, 0), b=(0, 0, 0, 20))), {"a": 0, "b": 20}, "tricks must be from 0"),
+    (_sheet(_round(21, a=(0, 0, 0, 210), b=(0, 0, 0, 210))), {"a": 210, "b": 210}, "cards must be from 1 to 20"),
+    (_sheet(), {"a": 0, "b": 0}, "no rounds"),
+    (_sheet(_round(1, a=(1, 1, 0, 20), b=(0, 0, 0, 10)), module="catan"), {"a": 20, "b": 10}, "for catan"),
+    (_sheet(_round(1, a=(1, 1, 0, 20), b=(0, 0, 0, 10)), version=2), {"a": 20, "b": 10}, "version 2"),
+    ({**_sheet(), "rounds": [{"label": "R1", "meta": {"cards": 1}, "inputs": {"a": {"bid": 0, "tricks": 0}, "b": {"bid": 0, "tricks": 0, "bonus": 0}}, "points": {"a": 10, "b": 10}}]},
+     {"a": 10, "b": 10}, "needs bid, bonus, tricks"),
+])
+def test_a_sheet_must_fit_the_game_and_the_result(client, sheet, scores, message):
+    gid = built_in_skull_king(client)
+    r = _post_sheet(client, gid, sheet, scores)
+    assert r.status_code == 422, r.json()
+    assert message in r.json()["detail"]
+    assert client.get("/api/plays").json() == []
+
+
 def test_posting_a_live_game_twice_saves_it_once(client):
+    gid = built_in_skull_king(client)
     a, b = add_players(client, "A", "B")
-    gid = add_skull_king(client)
     body = {
         "game_id": gid, "played_on": "2026-12-02", "live_id": "7f3c9a2e-1b4d-4e8f-9a6b-2c5d8e1f0a3b",
-        "rounds": [{"cards": 1, "bids": {a: 1, b: 0}, "tricks": {a: 1, b: 0}, "points": {a: 20, b: 10}}],
+        "sheet": _ids(_sheet(_round(1, a=(1, 1, 0, 20), b=(0, 0, 0, 10))), {"a": a, "b": b}),
         "results": [{"player_id": a, "score": 20}, {"player_id": b, "score": 10}],
     }
     first = client.post("/api/plays", json=body)
@@ -413,3 +452,28 @@ def test_posting_a_live_game_twice_saves_it_once(client):
     # Another live game is its own play.
     assert client.post("/api/plays", json={**body, "live_id": "another-game-id"}).status_code == 201
     assert len(client.get("/api/plays").json()) == 2
+
+
+def test_a_built_in_game_can_be_renamed_and_turned_off_but_not_rescored_or_deleted(client):
+    client.sync()
+    game = client.get("/api/games").json()[0]
+    assert {k: game[k] for k in ("name", "scoring_type", "built_in", "enabled", "keeps_score")} == {
+        "name": "Skull King", "scoring_type": "highest_score", "built_in": "skull_king", "enabled": True, "keeps_score": True,
+    }
+    gid = game["id"]
+    assert client.put(f"/api/games/{gid}", json={"name": "Skull King", "scoring_type": "lowest_score"}).status_code == 409
+    assert client.put(f"/api/games/{gid}", json={"name": "Pirates", "scoring_type": "highest_score"}).json()["name"] == "Pirates"
+    r = client.delete(f"/api/games/{gid}")
+    assert r.status_code == 409 and "Turn it off instead" in r.json()["detail"]
+
+    assert client.patch(f"/api/games/{gid}", json={"enabled": False}).json()["enabled"] is False
+    client.sync()  # a restart keeps the new name and leaves it off
+    game = client.get("/api/games").json()[0]
+    assert (game["name"], game["enabled"]) == ("Pirates", False)
+    assert client.patch(f"/api/games/{gid}", json={"enabled": True}).json()["enabled"] is True
+
+
+def test_hand_made_games_are_not_built_in(client):
+    gid = client.post("/api/games", json={"name": "Catan"}).json()["id"]
+    game = client.get(f"/api/games").json()[0]
+    assert (game["id"], game["built_in"], game["enabled"], game["keeps_score"]) == (gid, None, True, False)

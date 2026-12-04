@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { playsOf } from "./api";
-import { bonus, count, playRound, standings, startGame } from "./keepScore";
+import { bonus, count, pickSkullKing, playRound, standings, startGame } from "./keepScore";
 
 /*
  * A two-round game used across these tests:
@@ -77,6 +77,7 @@ test("abandoning a game in progress throws it away", async ({ page }) => {
 test("starting a new game over one in progress asks first", async ({ page }) => {
   await startGame(page, [1]);
   await page.goto("/keep-score");
+  await pickSkullKing(page);
   await page.getByRole("button", { name: /^Start:/ }).click();
   await expect(page.getByRole("alert")).toContainText("throws away the Skull King game in progress");
   await page.getByRole("button", { name: "Keep the game in progress" }).click();

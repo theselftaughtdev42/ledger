@@ -7,8 +7,8 @@ import Admin from "./pages/Admin";
 import Stats from "./pages/Stats";
 import Landing from "./pages/Landing";
 import LogFlow from "./log/LogFlow";
-import KeepScore from "./live/KeepScore";
-import LiveScorer from "./live/LiveScorer";
+import KeepScore from "./games/shell/KeepScore";
+import LiveScorer from "./games/shell/LiveScorer";
 
 export default function App() {
   // undefined while we ask the server who is signed in; null means nobody.

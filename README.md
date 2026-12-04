@@ -43,6 +43,10 @@ Ledger upgrades its database with [Alembic](https://alembic.sqlalchemy.org/) eve
 
 The code is the source of truth for the UI. Colours, type, spacing, radii and shadows are design tokens in `frontend/src/tokens.css`; [docs/ui-guide.md](docs/ui-guide.md) explains them and the main components. Run `make design` to open a live design system page (dev only), built from those files.
 
+## Built-in games
+
+Some games are built into Ledger so they can be scored round by round as you play ("Keep score"). Skull King is the first. Each is a game module: a Python half that checks round sheets, a TypeScript half with the screens, and golden test cases both halves run. They're registered when the app starts, and a hand-made game with the same name is linked rather than duplicated. [docs/adding-a-game.md](docs/adding-a-game.md) explains how to add one (`make game key=… name=…`).
+
 ## Tests
 
 ```bash

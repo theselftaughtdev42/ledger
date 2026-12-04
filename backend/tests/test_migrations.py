@@ -158,3 +158,49 @@ def test_existing_players_keep_their_colour(tmp_path):
     # Same as the old order-based palette for the first 8, then new colours.
     assert colors == ["#FF8A5B", "#5BC0EB", "#9BE564", "#FFE27A", "#F7A1D3", "#B79CFF", "#7FE3D0", "#FFB86B", "#FF6F91"]
     assert _diff(engine) == []
+
+
+def test_round_sheets_become_standard_sheets_and_skull_king_is_linked_not_duplicated(tmp_path):
+    import json
+
+    from sqlalchemy.orm import Session
+
+    from app.game_modules import REGISTRY, check_sheet, sync_games
+    from app.schemas import SheetIn
+
+    from alembic import command
+    from app.db import alembic_config
+
+    engine = make_engine(f"sqlite:///{tmp_path}/v5.db")
+    with engine.begin() as c:
+        command.upgrade(alembic_config(c), "0005")
+    rounds = [
+        {"cards": 1, "bids": {"1": 1, "2": 0}, "tricks": {"1": 1, "2": 0}, "bonus": {}, "points": {"1": 20, "2": 10}},
+        {"cards": 5, "bids": {"1": 2, "2": 0}, "tricks": {"1": 1, "2": 4}, "bonus": {"1": -5}, "points": {"1": -15, "2": -50}},
+    ]
+    with engine.begin() as c:
+        c.execute(text("INSERT INTO players (name, color) VALUES ('Sam', '#FF8A5B'), ('Jo', '#5BC0EB')"))
+        c.execute(text("INSERT INTO games (name, scoring_type) VALUES ('skull king', 'highest_score'), ('Catan', 'highest_score')"))
+        c.execute(text("INSERT INTO plays (game_id, played_on, rounds) VALUES (1, '2026-12-02', :r), (2, '2026-12-01', NULL)"), {"r": json.dumps(rounds)})
+        c.execute(text("INSERT INTO results (play_id, player_id, score, rank, won) VALUES (1, 1, 5, 1, 1), (1, 2, -40, 2, 0)"))
+
+    migrate(engine)
+    assert _diff(engine) == []
+
+    with engine.connect() as c:
+        sheets = [json.loads(s) if s else None for s in c.execute(text("SELECT sheet FROM plays ORDER BY id")).scalars()]
+    assert sheets[1] is None
+    assert sheets[0]["module"] == "skull_king" and sheets[0]["version"] == 1
+    assert sheets[0]["rounds"][1] == {
+        "label": "Round 5", "meta": {"cards": 5},
+        "inputs": {"1": {"bid": 2, "tricks": 1, "bonus": -5}, "2": {"bid": 0, "tricks": 4, "bonus": 0}},
+        "points": {"1": -15, "2": -50},
+    }
+    # The converted sheet passes the same checks as a new one.
+    check_sheet(REGISTRY["skull_king"], SheetIn.model_validate(sheets[0]), {1: 5, 2: -40})
+
+    with Session(engine) as s:
+        sync_games(s, {"skull_king": REGISTRY["skull_king"]})
+    with engine.connect() as c:
+        games = c.execute(text("SELECT id, name, built_in, enabled FROM games ORDER BY id")).all()
+    assert [tuple(g) for g in games] == [(1, "skull king", "skull_king", 1), (2, "Catan", None, 1)]
