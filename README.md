@@ -49,7 +49,10 @@ The code is the source of truth for the UI. Colours, type, spacing, radii and sh
 make test        # API tests and frontend unit tests
 make typecheck   # frontend types
 make check       # both
+make e2e         # end-to-end: the built app in Chromium, at phone and desktop width
 ```
+
+The end-to-end tests (`e2e/`, [Playwright](https://playwright.dev/)) build the app, serve it with FastAPI on a throwaway database (`backend/e2e.db`, signed in as an admin called `e2e`), and use it the way a person would: Keep score from setup to the winner screen, carrying on after a reload, a save that fails offline and is retried, logging a game of each scoring type, Admin and Stats. They find things by role and visible text, not CSS classes, so they keep passing when the code behind a screen changes. The first time, install the browser with `cd e2e && npx playwright install chromium`. CI runs them on every pull request.
 
 ## Deploy
 
