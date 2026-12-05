@@ -1,6 +1,6 @@
 # Ledger
 
-Games night tracker: FastAPI + SQLite backend (`backend/`), React + Vite frontend (`frontend/`). The README covers setup. Run `make check` before you push.
+Games night tracker: FastAPI + SQLite backend (`backend/`), React + Vite frontend (`frontend/`). The README covers setup. Run `make check` before you push, and `make e2e` too when you change a screen or what the API returns.
 
 ## UI work: use the design system
 

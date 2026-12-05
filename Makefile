@@ -2,6 +2,7 @@ IMAGE ?= ledger
 PORT  ?= 8000
 
 NODE_STAMP := frontend/node_modules/.installed
+E2E_STAMP  := e2e/node_modules/.installed
 
 # Locally you're signed in as an admin called "dev" (LEDGER_DEV_ADMIN=0 for a
 # non-admin), unless you point Ledger at a real OIDC provider with
@@ -9,7 +10,7 @@ NODE_STAMP := frontend/node_modules/.installed
 DEV_LOGIN := $(if $(LEDGER_OIDC_ISSUER),,LEDGER_DEV_LOGIN_AS=$(or $(LEDGER_DEV_LOGIN_AS),dev))
 
 .DEFAULT_GOAL := help
-.PHONY: help install dev api web design test test-api test-web typecheck check build serve migration docker-build docker-run clean
+.PHONY: help install dev api web design test test-api test-web typecheck check e2e build serve migration docker-build docker-run clean
 
 help: ## List commands
 	@awk -F ':.*## ' '/^[a-z-]+:.*## /{printf "  %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -46,6 +47,13 @@ typecheck: $(NODE_STAMP) ## Typecheck the frontend
 
 check: test typecheck ## Run tests and typecheck
 
+$(E2E_STAMP): e2e/package.json e2e/package-lock.json
+	cd e2e && npm ci
+	@touch $@
+
+e2e: install build $(E2E_STAMP) ## Run end-to-end tests in a browser, at phone and desktop width
+	cd e2e && npx playwright test
+
 build: $(NODE_STAMP) ## Build the frontend into backend/static
 	cd frontend && npm run build
 
@@ -63,6 +71,6 @@ docker-run: docker-build ## Build and run the image, data in the ledger-data vol
 	docker run --rm -p $(PORT):8000 -v ledger-data:/data $(IMAGE)
 
 clean: ## Remove dependencies and build output (keeps the database)
-	rm -rf backend/.venv frontend/node_modules backend/static backend/.pytest_cache
+	rm -rf backend/.venv frontend/node_modules backend/static backend/.pytest_cache e2e/node_modules e2e/test-results e2e/playwright-report
 	find frontend -name '*.tsbuildinfo' -delete
 	find backend -name __pycache__ -type d -prune -exec rm -rf {} +
