@@ -109,33 +109,14 @@ def test_sync_adds_each_built_in_game_once(db):
     assert sorted(_games(db)) == sorted((m.default_name, m.scoring_type, m.key, True) for m in REGISTRY.values())
 
 
-def test_sync_links_a_hand_made_game_with_the_same_name_and_keeps_its_plays(db):
+def test_sync_links_a_game_with_the_same_name_and_keeps_its_plays(db):
     sam = models.Player(name="Sam")
-    old = models.Game(name="pirates", scoring_type="highest_score")
+    old = models.Game(name="Pirates", scoring_type="highest_score")
     db.add_all([sam, old, models.Play(game=old, played_on=date(2026, 11, 28), results=[models.Result(player=sam, score=5)])])
     db.commit()
     sync_games(db, {"pirates": _fake()})
-    assert _games(db) == [("pirates", "highest_score", "pirates", True)]
+    assert _games(db) == [("Pirates", "highest_score", "pirates", True)]
     assert len(db.scalars(select(models.Play)).all()) == 1
-
-
-def test_sync_doesnt_link_a_game_scored_differently_or_take_its_name(db):
-    db.add(models.Game(name="Pirates", scoring_type="pick_winner"))
-    db.commit()
-    sync_games(db, {"pirates": _fake()})
-    assert _games(db) == [("Pirates", "pick_winner", None, True)]
-
-
-def test_sync_prefers_the_exact_name_and_doesnt_guess_between_others(db):
-    db.add_all([models.Game(name="PIRATES", scoring_type="highest_score"), models.Game(name="Pirates", scoring_type="highest_score")])
-    db.commit()
-    sync_games(db, {"pirates": _fake()})
-    assert [g[2] for g in _games(db)] == [None, "pirates"]
-
-    db.add_all([models.Game(name="Ninjas", scoring_type="highest_score"), models.Game(name="NINJAS", scoring_type="highest_score")])
-    db.commit()
-    sync_games(db, {"ninjas": _fake("ninjas", "nInJaS")})
-    assert [g[2] for g in _games(db)][2:] == [None, None]
 
 
 def test_sync_keeps_a_rename_and_the_off_switch(db):
@@ -145,25 +126,3 @@ def test_sync_keeps_a_rename_and_the_off_switch(db):
     db.commit()
     sync_games(db, {"pirates": _fake()})
     assert _games(db) == [("Pirate night", "highest_score", "pirates", False)]
-
-
-def test_sync_restores_the_scoring_type_unless_the_game_has_been_played(db):
-    sync_games(db, {"pirates": _fake()})
-    game = db.scalar(select(models.Game))
-    game.scoring_type = "lowest_score"
-    db.commit()
-    sync_games(db, {"pirates": _fake()})
-    assert game.scoring_type == "highest_score"
-
-    sam = models.Player(name="Sam")
-    db.add_all([sam, models.Play(game=game, played_on=date(2026, 11, 28), results=[models.Result(player=sam, score=5)])])
-    game.scoring_type = "lowest_score"
-    db.commit()
-    sync_games(db, {"pirates": _fake()})
-    assert game.scoring_type == "lowest_score"
-
-
-def test_a_removed_module_leaves_its_game_and_plays(db):
-    sync_games(db, {"pirates": _fake()})
-    sync_games(db, {})
-    assert _games(db) == [("Pirates", "highest_score", "pirates", True)]

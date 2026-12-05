@@ -100,60 +100,14 @@ export function newId(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/**
- * Before game modules, only Skull King could be scored live, and its game in
- * progress was saved in its own shape (version 1). One still on a phone when
- * Ledger updates is carried over, so it isn't lost.
- */
-type V1 = {
-  version: 1;
-  id?: string;
-  gameId: number;
-  gameName: string;
-  playedOn: string;
-  playerIds: number[];
-  rounds: { cards: number; bids: Record<number, number>; tricks: Record<number, number>; bonus: Record<number, number> }[];
-  current: number;
-  phase: "bids" | "tricks";
-  savedAt: string;
-};
-
-function fromV1(g: V1): LiveGame {
-  return {
-    version: 2,
-    module: "skull_king",
-    sheetVersion: 1,
-    id: g.id || newId(),
-    gameId: g.gameId,
-    gameName: g.gameName,
-    playedOn: g.playedOn,
-    playerIds: g.playerIds,
-    rounds: g.rounds.map((r) => ({
-      label: `Round ${r.cards}`,
-      meta: { cards: r.cards },
-      inputs: Object.fromEntries(
-        g.playerIds.map((id) => [id, { bid: r.bids?.[id] ?? 0, tricks: r.tricks?.[id] ?? 0, bonus: r.bonus?.[id] ?? 0 }]),
-      ),
-    })),
-    current: g.current,
-    phase: g.phase === "tricks" ? 1 : 0,
-    savedAt: g.savedAt,
-  };
-}
-
 const KEY = "ledger.liveGame";
 
 // Storage can throw (private mode, blocked site data), so every access is guarded.
 export function loadLive(): LiveGame | null {
   try {
     const raw = localStorage.getItem(KEY);
-    const g = raw ? (JSON.parse(raw) as LiveGame | V1) : null;
+    const g = raw ? (JSON.parse(raw) as LiveGame) : null;
     if (!(g && Array.isArray(g.rounds) && g.rounds.length)) return null;
-    if (g.version === 1) {
-      const upgraded = fromV1(g);
-      saveLive(upgraded);
-      return upgraded;
-    }
     if (g.version !== 2 || typeof g.module !== "string" || !g.id) return null;
     return g;
   } catch {

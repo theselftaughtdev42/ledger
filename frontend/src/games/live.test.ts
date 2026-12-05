@@ -77,44 +77,9 @@ describe("storage", () => {
     assert.equal(loadLive(), null);
   });
 
-  test("a Skull King game saved before game modules carries on, with the same scores", () => {
-    g.localStorage = fake;
-    const old = {
-      version: 1,
-      id: "7f3c9a2e-1b4d",
-      gameId: 1,
-      gameName: "Skull King",
-      playedOn: "2026-12-02",
-      playerIds: [10, 20],
-      rounds: [
-        { cards: 1, bids: { 10: 1, 20: 0 }, tricks: { 10: 1, 20: 0 }, bonus: {} },
-        { cards: 2, bids: { 10: 2, 20: 0 }, tricks: { 10: 1, 20: 1 }, bonus: { 10: 10 } },
-      ],
-      current: 1,
-      phase: "tricks",
-      savedAt: "2026-12-02T21:00:00.000Z",
-    };
-    store.set("ledger.liveGame", JSON.stringify(old));
-    const game = loadLive()!;
-    assert.equal(game.version, 2);
-    assert.equal(game.module, "skull_king");
-    assert.equal(game.id, "7f3c9a2e-1b4d");
-    assert.equal(game.phase, 1);
-    assert.equal(game.current, 1);
-    assert.deepEqual(totals(rules, game), totals(rules, played()));
-    // Upgraded once, and kept.
-    assert.equal(JSON.parse(store.get("ledger.liveGame")!).version, 2);
-    // One saved before ids gets one too, and keeps it.
-    const { id: _, ...noId } = old;
-    store.set("ledger.liveGame", JSON.stringify(noId));
-    const id = loadLive()?.id;
-    assert.ok(id);
-    assert.equal(loadLive()?.id, id);
-  });
-
   test("anything else in the slot is ignored", () => {
     g.localStorage = fake;
-    for (const raw of ["not json", "null", '{"version":3,"rounds":[{}]}', '{"version":2,"rounds":[]}', '{"version":2,"rounds":[{}]}']) {
+    for (const raw of ["not json", "null", '{"version":1,"rounds":[{"cards":1}]}', '{"version":3,"rounds":[{}]}', '{"version":2,"rounds":[]}', '{"version":2,"rounds":[{}]}']) {
       store.set("ledger.liveGame", raw);
       assert.equal(loadLive(), null, raw);
     }

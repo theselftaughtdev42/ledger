@@ -159,7 +159,7 @@ def create_game(body: schemas.GameIn, db: DB):
 def update_game(game_id: ID, body: schemas.GameIn, db: DB):
     _check_scoring_type(body.scoring_type)
     game = _get_or_404(db, models.Game, game_id, "Game")
-    if body.scoring_type != game.scoring_type and game.built_in in REGISTRY:
+    if body.scoring_type != game.scoring_type and game.built_in:
         raise HTTPException(409, f"{game.name} is built into Ledger, so its scoring type can't change")
     if body.scoring_type != game.scoring_type and db.scalar(
         select(exists().where(models.Play.game_id == game_id))
@@ -183,7 +183,7 @@ def switch_game(game_id: ID, body: schemas.GameSwitch, db: DB):
 @api.delete("/games/{game_id}", status_code=204, dependencies=ADMIN)
 def delete_game(game_id: ID, db: DB):
     game = _get_or_404(db, models.Game, game_id, "Game")
-    if game.built_in in REGISTRY:
+    if game.built_in:
         raise HTTPException(409, f"{game.name} is built into Ledger, so it can't be deleted. Turn it off instead.")
     if db.scalar(select(exists().where(models.Play.game_id == game_id))):
         raise HTTPException(409, f"{game.name} has been played, so it can't be deleted")

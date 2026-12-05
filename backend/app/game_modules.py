@@ -13,19 +13,16 @@ game in the database) lives here. docs/adding-a-game.md explains how to add one.
 """
 
 import importlib
-import logging
 import pkgutil
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Protocol
 
-from sqlalchemy import exists, func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import models
 from .scoring import SCORING_TYPES
-
-log = logging.getLogger("ledger.games")
 
 # What a player enters in one round, and facts about the round itself (e.g.
 # Skull King's cards dealt). Both are flat maps of whole numbers, by field name.
@@ -150,42 +147,17 @@ REGISTRY: dict[str, GameModule] = discover()
 def sync_games(db: Session, registry: Mapping[str, GameModule] | None = None) -> None:
     """Make sure every module has its game row. Runs on every start, after migrations.
 
-    - A game already linked to the module gets the module's scoring type back.
-    - Otherwise a hand-made game with the same name (ignoring case) and scoring
-      type is linked, so its history stays in one place.
-    - Otherwise the game is added.
-    Nothing is ever deleted: a game whose module is gone keeps its plays and
-    becomes a normal game. Names and the on/off switch are the admins' to change.
+    A game already called the module's name is linked, so its history stays in
+    one place; otherwise the game is added. Names and the on/off switch are the admins'.
     """
     registry = REGISTRY if registry is None else registry
     Game = models.Game
     for module in registry.values():
-        game = db.scalar(select(Game).where(Game.built_in == module.key))
-        if game is not None:
-            if game.scoring_type != module.scoring_type:
-                if db.scalar(select(exists().where(models.Play.game_id == game.id))):
-                    log.warning("%s is scored %s but its module says %s; it has plays, so it's left as it is",
-                                game.name, game.scoring_type, module.scoring_type)
-                else:
-                    game.scoring_type = module.scoring_type
+        if db.scalar(select(Game).where(Game.built_in == module.key)) is not None:
             continue
-        candidates = db.scalars(
-            select(Game).where(
-                Game.built_in.is_(None),
-                func.lower(Game.name) == module.default_name.lower(),
-                Game.scoring_type == module.scoring_type,
-            )
-        ).all()
-        exact = [g for g in candidates if g.name == module.default_name]
-        pick = exact[0] if len(exact) == 1 else candidates[0] if len(candidates) == 1 else None
-        if pick is not None:
-            pick.built_in = module.key
-            log.info("Linked the game %r to the built-in game %s", pick.name, module.key)
-        elif candidates:
-            log.warning("Several games could be %s (%s); none was linked", module.key, ", ".join(g.name for g in candidates))
-        elif db.scalar(select(Game).where(Game.name == module.default_name)):
-            log.warning("A game called %r is scored differently, so %s wasn't added", module.default_name, module.key)
-        else:
+        game = db.scalar(select(Game).where(Game.name == module.default_name))
+        if game is None:
             db.add(Game(name=module.default_name, scoring_type=module.scoring_type, built_in=module.key))
-            log.info("Added the built-in game %s", module.key)
+        else:
+            game.built_in = module.key
     db.commit()

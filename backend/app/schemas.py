@@ -73,10 +73,8 @@ class GameOut(BaseModel):
     @computed_field  # type: ignore[prop-decorator]
     @property
     def keeps_score(self) -> bool:
-        """Whether Keep score can score this game: its module is still in Ledger."""
-        from .game_modules import REGISTRY
-
-        return self.built_in in REGISTRY
+        """Whether Keep score can score this game: it's built in."""
+        return self.built_in is not None
 
 
 class GameSwitch(BaseModel):

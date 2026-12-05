@@ -399,18 +399,6 @@ def test_a_sheet_is_refused_for_a_game_that_isnt_built_in(client, scoring_type):
     assert client.get("/api/plays").json() == []
 
 
-def test_a_sheet_is_refused_once_the_games_module_is_gone(client):
-    gid = built_in_skull_king(client)
-    from app.game_modules import REGISTRY
-
-    module = REGISTRY.pop("skull_king")
-    try:
-        assert client.get("/api/games").json()[0]["keeps_score"] is False
-        assert _post_sheet(client, gid, GOOD, {"a": 5, "b": -40}).status_code == 422
-    finally:
-        REGISTRY["skull_king"] = module
-
-
 @pytest.mark.parametrize("sheet, scores, message", [
     (GOOD, {"a": 5, "b": -39}, "add up to -40, not their score of -39"),
     (_sheet(_round(1, a=(1, 1, 0, 25), b=(0, 0, 0, 10))), {"a": 25, "b": 10}, "scores 20, not 25"),

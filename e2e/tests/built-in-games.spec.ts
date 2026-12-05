@@ -54,28 +54,3 @@ test("turning a built-in game off hides it until it's turned back on", async ({ 
   await expect(page.getByRole("button", { name: /^Start:/ })).toBeVisible();
 });
 
-test("a game in progress from before game modules carries on", async ({ page }) => {
-  // How the app kept a Skull King game on the phone before this change.
-  await page.goto("/");
-  const games = (await (await page.request.get("/api/games")).json()) as Game[];
-  const sk = games.find((g) => g.built_in === "skull_king")!;
-  const players = (await (await page.request.get("/api/players")).json()) as { id: number; name: string }[];
-  const [alex, sam] = ["Alex", "Sam"].map((n) => players.find((p) => p.name === n)!.id);
-  await page.evaluate(
-    (old) => localStorage.setItem("ledger.liveGame", JSON.stringify(old)),
-    {
-      version: 1, id: "old-device-game-1", gameId: sk.id, gameName: "Skull King", playedOn: "2026-12-02",
-      playerIds: [alex, sam],
-      rounds: [
-        { cards: 1, bids: { [alex]: 1, [sam]: 0 }, tricks: { [alex]: 1, [sam]: 0 }, bonus: { [alex]: 30 } },
-        { cards: 2, bids: { [alex]: 2, [sam]: 0 }, tricks: { [alex]: 0, [sam]: 0 }, bonus: {} },
-      ],
-      current: 1, phase: "bids", savedAt: "2026-12-02T21:00:00.000Z",
-    },
-  );
-  await page.goto("/keep-score/live");
-  await expect(page.getByRole("heading", { name: /^Round 2\b/ })).toBeVisible();
-  await expect(page.getByRole("group", { name: "Alex's bid" }).locator("output")).toHaveText("2");
-  await page.getByRole("button", { name: "‹ Back to round 1" }).click();
-  await expect(page.getByRole("button", { name: /Alex's bonus: \+30/ })).toBeVisible();
-});

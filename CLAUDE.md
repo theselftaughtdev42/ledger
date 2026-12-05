@@ -2,7 +2,7 @@
 
 Games night tracker: FastAPI + SQLite backend (`backend/`), React + Vite frontend (`frontend/`). The README covers setup. Run `make check` before you push, and `make e2e` too when you change a screen or what the API returns.
 
-Built-in games that Keep score can score live are game modules: see `docs/adding-a-game.md`, and start one with `make game`.
+Built-in games that Keep score can score live are game modules: see `docs/adding-a-game.md`.
 
 ## UI work: use the design system
 

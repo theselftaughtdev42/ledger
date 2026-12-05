@@ -10,7 +10,7 @@ E2E_STAMP  := e2e/node_modules/.installed
 DEV_LOGIN := $(if $(LEDGER_OIDC_ISSUER),,LEDGER_DEV_LOGIN_AS=$(or $(LEDGER_DEV_LOGIN_AS),dev))
 
 .DEFAULT_GOAL := help
-.PHONY: help install dev api web design test test-api test-web typecheck check e2e game build serve migration docker-build docker-run clean
+.PHONY: help install dev api web design test test-api test-web typecheck check e2e build serve migration docker-build docker-run clean
 
 help: ## List commands
 	@awk -F ':.*## ' '/^[a-z-]+:.*## /{printf "  %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -53,10 +53,6 @@ $(E2E_STAMP): e2e/package.json e2e/package-lock.json
 
 e2e: install build $(E2E_STAMP) ## Run end-to-end tests in a browser, at phone and desktop width
 	cd e2e && npx playwright test
-
-game: ## Start a new built-in game: make game key=wingspan name="Wingspan" scoring=highest_score
-	@test -n "$(key)" -a -n "$(name)" || (echo 'Usage: make game key=wingspan name="Wingspan" scoring=highest_score' && exit 1)
-	cd backend && uv run --locked python ../scripts/new_game.py "$(key)" "$(name)" "$(or $(scoring),highest_score)"
 
 build: $(NODE_STAMP) ## Build the frontend into backend/static
 	cd frontend && npm run build
