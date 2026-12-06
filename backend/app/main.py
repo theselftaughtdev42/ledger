@@ -15,12 +15,15 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from . import auth, models, schemas
 from .colors import PALETTE, first_free
-from .db import engine, get_session, migrate
+from .db import SessionLocal, engine, get_session, migrate
+from .game_modules import REGISTRY, SheetError, check_sheet, sync_games
 from .scoring import SCORING_TYPES, ResultError
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     migrate(engine)
+    with SessionLocal() as db:
+        sync_games(db)
     yield
 
 
@@ -156,6 +159,8 @@ def create_game(body: schemas.GameIn, db: DB):
 def update_game(game_id: ID, body: schemas.GameIn, db: DB):
     _check_scoring_type(body.scoring_type)
     game = _get_or_404(db, models.Game, game_id, "Game")
+    if body.scoring_type != game.scoring_type and game.built_in:
+        raise HTTPException(409, f"{game.name} is built into Ledger, so its scoring type can't change")
     if body.scoring_type != game.scoring_type and db.scalar(
         select(exists().where(models.Play.game_id == game_id))
     ):
@@ -166,9 +171,20 @@ def update_game(game_id: ID, body: schemas.GameIn, db: DB):
     return game
 
 
+@api.patch("/games/{game_id}", response_model=schemas.GameOut, dependencies=ADMIN)
+def switch_game(game_id: ID, body: schemas.GameSwitch, db: DB):
+    """Turn a game on or off. Off hides it from the pickers; its plays stay."""
+    game = _get_or_404(db, models.Game, game_id, "Game")
+    game.enabled = body.enabled
+    db.commit()
+    return game
+
+
 @api.delete("/games/{game_id}", status_code=204, dependencies=ADMIN)
 def delete_game(game_id: ID, db: DB):
     game = _get_or_404(db, models.Game, game_id, "Game")
+    if game.built_in:
+        raise HTTPException(409, f"{game.name} is built into Ledger, so it can't be deleted. Turn it off instead.")
     if db.scalar(select(exists().where(models.Play.game_id == game_id))):
         raise HTTPException(409, f"{game.name} has been played, so it can't be deleted")
     db.delete(game)
@@ -205,7 +221,7 @@ def _play_out(play: models.Play, all_player_ids: list[int]) -> schemas.PlayOut:
         results=results,
         winner_ids=[r.player_id for r in results if r.is_winner],
         absent_player_ids=[pid for pid in all_player_ids if pid not in played],
-        rounds=play.rounds,
+        sheet=play.sheet,
     )
 
 
@@ -227,25 +243,15 @@ def list_plays(db: DB):
     return [_play_out(p, ids) for p in plays]
 
 
-def _check_round_sheet(game: models.Game, body: schemas.PlayIn) -> None:
-    """A round sheet must belong to the result it's posted with: same players, and
-    each player's points over the rounds add up to their score. The rules of the
-    game itself are the scorer's business (bonuses are typed freely)."""
-    # Keep score adds up points, so (like the app) only where the highest score wins.
-    if game.scoring_type != "highest_score":
-        raise HTTPException(422, f"{game.name} isn't won by the highest score, so it can't be scored round by round")
-    scores = {r.player_id: r.score for r in body.results}
-    for n, rnd in enumerate(body.rounds or [], start=1):
-        for field in ("bids", "tricks", "bonus", "points"):
-            strangers = set(getattr(rnd, field)) - set(scores)
-            if strangers:
-                raise HTTPException(422, f"Round {n} has {field} for players not in the result: {sorted(strangers)}")
-        if set(rnd.points) != set(scores):
-            raise HTTPException(422, f"Round {n} needs points for every player")
-    for pid, score in scores.items():
-        total = sum(rnd.points[pid] for rnd in body.rounds or [])
-        if total != score:
-            raise HTTPException(422, f"Player {pid}'s rounds add up to {total}, not their score of {score}")
+def _check_sheet(game: models.Game, body: schemas.PlayIn) -> None:
+    """Only a built-in game with a score keeper takes a round sheet, and its module checks it."""
+    module = REGISTRY.get(game.built_in or "")
+    if module is None:
+        raise HTTPException(422, f"{game.name} can't be scored round by round: it isn't a built-in game with a score keeper")
+    try:
+        check_sheet(module, body.sheet, {r.player_id: r.score for r in body.results})  # type: ignore[arg-type]
+    except SheetError as e:
+        raise HTTPException(422, str(e))
 
 
 def _play_by_live_id(db: Session, live_id: str) -> models.Play | None:
@@ -270,12 +276,12 @@ def create_play(body: schemas.PlayIn, db: DB, response: Response):
         outcomes = SCORING_TYPES[game.scoring_type].resolve(body.results)
     except ResultError as e:
         raise HTTPException(422, str(e))
-    if body.rounds is not None:
-        _check_round_sheet(game, body)
+    if body.sheet is not None:
+        _check_sheet(game, body)
     play = models.Play(
         game=game,
         played_on=body.played_on,
-        rounds=None if body.rounds is None else [r.model_dump() for r in body.rounds],
+        sheet=None if body.sheet is None else body.sheet.model_dump(),
         live_id=body.live_id,
         results=[
             models.Result(

@@ -2,8 +2,9 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import PlayCard from "../components/PlayCard";
-import InProgressCard from "../live/InProgressCard";
-import { loadLive } from "../live/skullKing";
+import { MODULES } from "../games";
+import { loadLive } from "../games/live";
+import InProgressCard from "../games/ui/InProgressCard";
 import { useMe } from "../me";
 import { useData } from "../useData";
 
@@ -44,7 +45,7 @@ export default function Home() {
       {plays.data && players.data && (
         plays.data.length || live ? (
           <div className="cards">
-            {live && <InProgressCard game={live} players={players.data} onAbandon={() => setLive(null)} />}
+            {live && <InProgressCard game={live} module={MODULES[live.module]} players={players.data} onAbandon={() => setLive(null)} />}
             {plays.data.map((p) => (
               <PlayCard
                 key={p.id}
