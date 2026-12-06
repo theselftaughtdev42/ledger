@@ -1,8 +1,20 @@
+import type { Sheet } from "./games/live";
+
 export type Me = { username: string; is_admin: boolean };
 /** color: "#RRGGBB", null only if every palette colour was taken when they were added. */
 export type Player = { id: number; name: string; color: string | null };
 export type PlayerColor = { hex: string; name: string };
-export type Game = { id: number; name: string; scoring_type: string };
+export type Game = {
+  id: number;
+  name: string;
+  scoring_type: string;
+  /** The built-in game's key (a game module, see src/games/), or null for a game an admin added. */
+  built_in: string | null;
+  /** Off hides it from the pickers; its plays stay. */
+  enabled: boolean;
+  /** Whether Keep score can score it: it's built in and its module is still in Ledger. */
+  keeps_score: boolean;
+};
 export type ScoringType = { key: string; label: string; description: string; entry: "scores" | "winners" };
 export type Result = {
   player_id: number;
@@ -22,22 +34,14 @@ export type Play = {
   results: Result[];
   winner_ids: number[];
   absent_player_ids: number[];
-  /** The raw round-by-round sheet, for games scored live. */
-  rounds?: Round[] | null;
-};
-/** One round of a game scored live. Maps are keyed by player id. */
-export type Round = {
-  cards: number;
-  bids: Record<number, number>;
-  tricks: Record<number, number>;
-  bonus: Record<number, number>;
-  points: Record<number, number>;
+  /** The round sheet, for built-in games scored live. */
+  sheet?: Sheet | null;
 };
 export type NewPlay = {
   game_id: number;
   played_on: string;
   results: { player_id: number; score?: number; won?: boolean }[];
-  rounds?: Round[];
+  sheet?: Sheet;
   /** A live game's id: posting the same one again returns the play already saved. */
   live_id?: string;
 };
@@ -96,6 +100,7 @@ export const api = {
     request<Game>("POST", "/games", { name, scoring_type }),
   updateGame: (id: number, name: string, scoring_type: string) =>
     request<Game>("PUT", `/games/${id}`, { name, scoring_type }),
+  switchGame: (id: number, enabled: boolean) => request<Game>("PATCH", `/games/${id}`, { enabled }),
   deleteGame: (id: number) => request<void>("DELETE", `/games/${id}`),
 
   scoringTypes: () => request<ScoringType[]>("GET", "/scoring-types"),

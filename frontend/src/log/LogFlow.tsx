@@ -81,13 +81,14 @@ export default function LogFlow() {
     heading.current?.focus();
   }, [step, saved]);
 
-  const orderedGames = useMemo(() => byRecentPlay(games.data ?? [], plays.data), [games.data, plays.data]);
+  // Games an admin turned off aren't offered; their plays stay.
+  const orderedGames = useMemo(() => byRecentPlay((games.data ?? []).filter((g) => g.enabled), plays.data), [games.data, plays.data]);
   const loadError = players.error || games.error;
   if (loadError) return <p className="error">{loadError}</p>;
   if (!players.data || !games.data) return null;
   const allPlayers = players.data;
 
-  if (!games.data.length || allPlayers.length < 2) {
+  if (!orderedGames.length || allPlayers.length < 2) {
     return (
       <div className="narrow">
         <div className="empty">
