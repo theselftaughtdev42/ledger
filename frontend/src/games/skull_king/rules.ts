@@ -6,7 +6,7 @@ import type { Inputs, Meta, Rules } from "../types";
  */
 
 /** The most cards anyone is dealt in a round. */
-export const MAX_CARDS = 20;
+export const MAX_CARDS = 10;
 
 /**
  * Bid 0 and take none: 10 × cards, else lose 10 × cards. Make a bid of 1 or

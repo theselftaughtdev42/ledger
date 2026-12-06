@@ -9,7 +9,7 @@ from collections.abc import Mapping
 from ..game_modules import Field, GameModule, Inputs, Meta, SheetError
 
 # The most cards anyone is dealt in a round.
-MAX_CARDS = 20
+MAX_CARDS = 10
 
 
 def points(inputs: Inputs, meta: Meta) -> int:

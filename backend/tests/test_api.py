@@ -408,7 +408,7 @@ def test_a_sheet_is_refused_for_a_game_that_isnt_built_in(client, scoring_type):
     (_sheet(_round(2, a=(3, 0, 0, -30), b=(0, 0, 0, 20))), {"a": -30, "b": 20}, "more than the 2 cards dealt"),
     (_sheet(_round(2, a=(0, 0, 10000, 10020), b=(0, 0, 0, 20))), {"a": 10020, "b": 20}, "bonus must be from -9999 to 9999"),
     (_sheet(_round(2, a=(0, -1, 0, 0), b=(0, 0, 0, 20))), {"a": 0, "b": 20}, "tricks must be from 0"),
-    (_sheet(_round(21, a=(0, 0, 0, 210), b=(0, 0, 0, 210))), {"a": 210, "b": 210}, "cards must be from 1 to 20"),
+    (_sheet(_round(11, a=(0, 0, 0, 110), b=(0, 0, 0, 110))), {"a": 110, "b": 110}, "cards must be from 1 to 10"),
     (_sheet(), {"a": 0, "b": 0}, "no rounds"),
     (_sheet(_round(1, a=(1, 1, 0, 20), b=(0, 0, 0, 10)), module="catan"), {"a": 20, "b": 10}, "for catan"),
     (_sheet(_round(1, a=(1, 1, 0, 20), b=(0, 0, 0, 10)), version=2), {"a": 20, "b": 10}, "version 2"),
