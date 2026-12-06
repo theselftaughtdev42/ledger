@@ -1,0 +1,394 @@
+{
+  "module": "skull_king",
+  "points": [
+    {
+      "case": "bid 0, take none: 10 per card",
+      "meta": {
+        "cards": 7
+      },
+      "inputs": {
+        "bid": 0,
+        "tricks": 0,
+        "bonus": 0
+      },
+      "points": 70
+    },
+    {
+      "case": "bid 0, take one: lose 10 per card",
+      "meta": {
+        "cards": 7
+      },
+      "inputs": {
+        "bid": 0,
+        "tricks": 1,
+        "bonus": 0
+      },
+      "points": -70
+    },
+    {
+      "case": "bid 0, take three: still lose 10 per card",
+      "meta": {
+        "cards": 7
+      },
+      "inputs": {
+        "bid": 0,
+        "tricks": 3,
+        "bonus": 0
+      },
+      "points": -70
+    },
+    {
+      "case": "bid 0 in round 1",
+      "meta": {
+        "cards": 1
+      },
+      "inputs": {
+        "bid": 0,
+        "tricks": 0,
+        "bonus": 0
+      },
+      "points": 10
+    },
+    {
+      "case": "bid made exactly: 20 per trick",
+      "meta": {
+        "cards": 5
+      },
+      "inputs": {
+        "bid": 3,
+        "tricks": 3,
+        "bonus": 0
+      },
+      "points": 60
+    },
+    {
+      "case": "bid 1 made in round 1",
+      "meta": {
+        "cards": 1
+      },
+      "inputs": {
+        "bid": 1,
+        "tricks": 1,
+        "bonus": 0
+      },
+      "points": 20
+    },
+    {
+      "case": "bid missed by 2 under: lose 10 per trick off",
+      "meta": {
+        "cards": 5
+      },
+      "inputs": {
+        "bid": 3,
+        "tricks": 1,
+        "bonus": 0
+      },
+      "points": -20
+    },
+    {
+      "case": "bid missed by 3 over: lose 10 per trick off",
+      "meta": {
+        "cards": 5
+      },
+      "inputs": {
+        "bid": 1,
+        "tricks": 4,
+        "bonus": 0
+      },
+      "points": -30
+    },
+    {
+      "case": "a bonus counts on a made bid",
+      "meta": {
+        "cards": 5
+      },
+      "inputs": {
+        "bid": 3,
+        "tricks": 3,
+        "bonus": 30
+      },
+      "points": 90
+    },
+    {
+      "case": "a bonus counts on a missed bid",
+      "meta": {
+        "cards": 5
+      },
+      "inputs": {
+        "bid": 3,
+        "tricks": 1,
+        "bonus": 30
+      },
+      "points": 10
+    },
+    {
+      "case": "a penalty counts on a made zero bid",
+      "meta": {
+        "cards": 5
+      },
+      "inputs": {
+        "bid": 0,
+        "tricks": 0,
+        "bonus": -20
+      },
+      "points": 30
+    },
+    {
+      "case": "the biggest round",
+      "meta": {
+        "cards": 10
+      },
+      "inputs": {
+        "bid": 10,
+        "tricks": 10,
+        "bonus": 0
+      },
+      "points": 200
+    }
+  ],
+  "invalid_rounds": [
+    {
+      "case": "more tricks than cards in total",
+      "meta": {
+        "cards": 2
+      },
+      "inputs": {
+        "1": {
+          "bid": 1,
+          "tricks": 2,
+          "bonus": 0
+        },
+        "2": {
+          "bid": 0,
+          "tricks": 1,
+          "bonus": 0
+        }
+      }
+    },
+    {
+      "case": "a bid bigger than the cards dealt",
+      "meta": {
+        "cards": 2
+      },
+      "inputs": {
+        "1": {
+          "bid": 3,
+          "tricks": 0,
+          "bonus": 0
+        },
+        "2": {
+          "bid": 0,
+          "tricks": 0,
+          "bonus": 0
+        }
+      }
+    },
+    {
+      "case": "one player takes more tricks than cards",
+      "meta": {
+        "cards": 1
+      },
+      "inputs": {
+        "1": {
+          "bid": 1,
+          "tricks": 2,
+          "bonus": 0
+        },
+        "2": {
+          "bid": 0,
+          "tricks": 0,
+          "bonus": 0
+        }
+      }
+    }
+  ],
+  "games": [
+    {
+      "case": "two rounds, three players, a bonus and a penalty",
+      "sheet": {
+        "module": "skull_king",
+        "version": 1,
+        "rounds": [
+          {
+            "label": "Round 1",
+            "meta": {
+              "cards": 1
+            },
+            "inputs": {
+              "1": {
+                "bid": 1,
+                "tricks": 1,
+                "bonus": 30
+              },
+              "2": {
+                "bid": 0,
+                "tricks": 0,
+                "bonus": 0
+              },
+              "3": {
+                "bid": 0,
+                "tricks": 0,
+                "bonus": 0
+              }
+            },
+            "points": {
+              "1": 50,
+              "2": 10,
+              "3": 10
+            }
+          },
+          {
+            "label": "Round 2",
+            "meta": {
+              "cards": 2
+            },
+            "inputs": {
+              "1": {
+                "bid": 1,
+                "tricks": 0,
+                "bonus": 0
+              },
+              "2": {
+                "bid": 1,
+                "tricks": 1,
+                "bonus": 0
+              },
+              "3": {
+                "bid": 0,
+                "tricks": 1,
+                "bonus": -10
+              }
+            },
+            "points": {
+              "1": -10,
+              "2": 20,
+              "3": -30
+            }
+          }
+        ]
+      },
+      "totals": {
+        "1": 40,
+        "2": 30,
+        "3": -20
+      }
+    },
+    {
+      "case": "rounds 6, 8 and 10, four players",
+      "sheet": {
+        "module": "skull_king",
+        "version": 1,
+        "rounds": [
+          {
+            "label": "Round 6",
+            "meta": {
+              "cards": 6
+            },
+            "inputs": {
+              "1": {
+                "bid": 2,
+                "tricks": 2,
+                "bonus": 0
+              },
+              "2": {
+                "bid": 0,
+                "tricks": 0,
+                "bonus": 0
+              },
+              "3": {
+                "bid": 3,
+                "tricks": 4,
+                "bonus": 20
+              },
+              "4": {
+                "bid": 1,
+                "tricks": 0,
+                "bonus": 0
+              }
+            },
+            "points": {
+              "1": 40,
+              "2": 60,
+              "3": 10,
+              "4": -10
+            }
+          },
+          {
+            "label": "Round 8",
+            "meta": {
+              "cards": 8
+            },
+            "inputs": {
+              "1": {
+                "bid": 0,
+                "tricks": 1,
+                "bonus": 0
+              },
+              "2": {
+                "bid": 4,
+                "tricks": 4,
+                "bonus": 40
+              },
+              "3": {
+                "bid": 2,
+                "tricks": 2,
+                "bonus": 0
+              },
+              "4": {
+                "bid": 2,
+                "tricks": 1,
+                "bonus": 0
+              }
+            },
+            "points": {
+              "1": -80,
+              "2": 120,
+              "3": 40,
+              "4": -10
+            }
+          },
+          {
+            "label": "Round 10",
+            "meta": {
+              "cards": 10
+            },
+            "inputs": {
+              "1": {
+                "bid": 5,
+                "tricks": 5,
+                "bonus": 0
+              },
+              "2": {
+                "bid": 0,
+                "tricks": 0,
+                "bonus": 0
+              },
+              "3": {
+                "bid": 3,
+                "tricks": 2,
+                "bonus": -10
+              },
+              "4": {
+                "bid": 2,
+                "tricks": 3,
+                "bonus": 0
+              }
+            },
+            "points": {
+              "1": 100,
+              "2": 100,
+              "3": -20,
+              "4": -10
+            }
+          }
+        ]
+      },
+      "totals": {
+        "1": 60,
+        "2": 280,
+        "3": 30,
+        "4": -30
+      }
+    }
+  ]
+}
