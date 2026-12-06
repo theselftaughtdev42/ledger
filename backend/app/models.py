@@ -1,6 +1,6 @@
 from datetime import date
 
-from sqlalchemy import JSON, Boolean, Date, ForeignKey, String, UniqueConstraint, false
+from sqlalchemy import JSON, Boolean, Date, ForeignKey, String, UniqueConstraint, false, true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -23,6 +23,11 @@ class Game(Base):
     name: Mapped[str] = mapped_column(String(80), unique=True)
     # Key into app.scoring.SCORING_TYPES, e.g. "highest_score".
     scoring_type: Mapped[str] = mapped_column(String(40))
+    # The built-in game this is (a key into app.game_modules.REGISTRY), or None for
+    # a game an admin added. Set by sync_games on start, never by the API.
+    built_in: Mapped[str | None] = mapped_column(String(40), unique=True)
+    # Off hides the game from the pickers; its plays and stats stay.
+    enabled: Mapped[bool] = mapped_column(Boolean, server_default=true())
 
 
 class Play(Base):
@@ -33,9 +38,9 @@ class Play(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     game_id: Mapped[int] = mapped_column(ForeignKey("games.id", ondelete="RESTRICT"))
     played_on: Mapped[date] = mapped_column(Date)
-    # The raw round-by-round sheet for games scored live (see schemas.RoundIn), kept as
-    # it was entered for later use. None for games logged with final scores only.
-    rounds: Mapped[list | None] = mapped_column(JSON)
+    # The round-by-round sheet for a built-in game scored live (see schemas.SheetIn),
+    # in the same shape for every game. None for games logged with final scores only.
+    sheet: Mapped[dict | None] = mapped_column(JSON)
     # The device's id for a game scored live, so posting it twice saves it once.
     live_id: Mapped[str | None] = mapped_column(String(64), unique=True, index=True)
 
