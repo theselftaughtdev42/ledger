@@ -200,21 +200,43 @@ function ColorSheet({ player, players, palette, onClose, onDone, onConflict }: {
 function Games({ games, types, reload }: { games: Game[]; types: ScoringType[]; reload: () => void }) {
   // A game to edit, "new" for the Add game sheet, or null when closed.
   const [editing, setEditing] = useState<Game | "new" | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const label = (key: string) => types.find((t) => t.key === key)?.label ?? key;
+
+  async function toggle(g: Game) {
+    try {
+      await api.switchGame(g.id, !g.enabled);
+      setError(null);
+      reload();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
 
   return (
     <div className="stack-12">
       <div>
         <button type="button" className="btn btn-green" onClick={() => setEditing("new")}>Add game</button>
       </div>
-      {!games.length && <p className="muted">No games yet. Tap Add game to add Skull King.</p>}
+      <p className="muted small">Built-in games come with Ledger and can be scored round by round with Keep score. Turn one off to hide it; its results stay.</p>
+      {error && <p className="error">{error}</p>}
+      {!games.length && <p className="muted">No games yet. Tap Add game to add one.</p>}
       <div className="grid-list">
         {games.map((g) => (
           <div key={g.id} className="list-row">
             <span className="grow stack-4">
               <span className="name">{g.name}</span>
-              <span className="tag">{label(g.scoring_type)}</span>
+              <span className="tags">
+                <span className="tag">{label(g.scoring_type)}</span>
+                {g.keeps_score && <span className="tag">Built in</span>}
+                {!g.enabled && <span className="tag">Off</span>}
+              </span>
             </span>
+            {g.keeps_score && (
+              <button className="link" aria-label={`${g.enabled ? "Turn off" : "Turn on"} ${g.name}`} onClick={() => toggle(g)}>
+                {g.enabled ? "Turn off" : "Turn on"}
+              </button>
+            )}
             <button className="link" onClick={() => setEditing(g)}>Edit</button>
           </div>
         ))}
@@ -232,6 +254,8 @@ function GameSheet({ game, types, onClose, onDone }: { game: Game | null; types:
   const [error, setError] = useState<string | null>(null);
   const ref = useSheet(onClose);
   const title = game ? "Edit game" : "Add game";
+  // A built-in game keeps its scoring type and can't be deleted (turn it off instead).
+  const builtIn = !!game?.keeps_score;
   const canSave = !!name.trim() && !!type;
 
   async function run(fn: () => Promise<unknown>) {
@@ -265,7 +289,8 @@ function GameSheet({ game, types, onClose, onDone }: { game: Game | null; types:
         </label>
         <fieldset className="stack-8">
           <legend className="field-label">How is it scored?</legend>
-          {types.map((t) => (
+          {builtIn && <p className="muted small">{game.name} is built into Ledger, so how it's scored is fixed.</p>}
+          {types.filter((t) => !builtIn || t.key === game.scoring_type).map((t) => (
             <label key={t.key} className={`choice ${type === t.key ? "selected" : ""}`}>
               <input type="radio" name="scoring" value={t.key} checked={type === t.key} onChange={() => setType(t.key)} />
               <span className="stack-4">
@@ -277,7 +302,7 @@ function GameSheet({ game, types, onClose, onDone }: { game: Game | null; types:
         </fieldset>
         {error && <p className="error">{error}</p>}
         <div className="sheet-actions">
-          {game && (confirmDelete ? (
+          {game && !builtIn && (confirmDelete ? (
             <>
               <button type="button" className="btn btn-danger" onClick={() => run(() => api.deleteGame(game.id))}>Yes, delete</button>
               <button type="button" className="link muted" onClick={() => setConfirmDelete(false)}>No</button>

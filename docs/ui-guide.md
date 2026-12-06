@@ -66,20 +66,20 @@ Winners look the same everywhere: gold plus the `<Crown />` icon (from `componen
 - `.winner-screen` is the big version: a gold hero panel, the winner's colour in a round `.trophy`, and the full ranking in a white card.
 - Stats puts the crown next to whoever has the most wins. There the crown is filled gold (on a winning row it stays white, so it shows against the gold).
 
-### Keep score (live Skull King)
-"Keep score" (`frontend/src/live/`) scores Skull King round by round as you play. It's separate from logging a result: at the end it posts the final totals as a normal result, with the raw rounds attached. The game in progress is kept in this browser's localStorage and saved on every tap, so Home can offer to carry on.
+### Keep score (built-in games)
+"Keep score" scores a built-in game, such as Skull King, round by round as you play. Each built-in game is a game module in `frontend/src/games/<key>/` (see [adding-a-game.md](adding-a-game.md)). The screens around it are the same for every game (`frontend/src/games/shell/`) and are built from the shared blocks in `frontend/src/games/ui/`, so a new game needs no new CSS. It's separate from logging a result: at the end it posts the final totals as a normal result, with the round sheet attached. The game in progress is kept in this browser's localStorage and saved on every tap, so Home can offer to carry on.
 - `.round-grid` of `.round-tile`s picks the rounds. Like `.player-tile`, a round being played fills (gold, since it's picked) and a skipped one goes dashed. `.round-presets` are `.chip`s.
 - `.round-pips` shows progress through the rounds: done in ink, the current one coral.
 - `.standings` is a row of `.stand` chips with the running totals on a phone. The leader gets `.win` (gold and the crown). On desktop the same totals sit in a `.scores` card beside the round.
-- `.counter` is the − value + stepper for bids and tricks. At the limits its button goes dashed.
+- `.counter` (the `Counter` block, inside a `CountControl` with its label) is the − value + stepper, e.g. for bids and tricks. At the limits its button goes dashed.
 - `.score-row` (the `ScoreRow` component) is one player in a round: their colour as a `.score-row-stripe` down the left, then two `.score-row-line`s. The top has `.score-row-name` and the round's `.score-row-points`. The bottom has the controls: a `.bonus-btn`, then a `.score-row-count` holding a `.counter-label` and the `.counter`, kept together on the right. While bidding there's nothing else to show, so the row is one line (`oneLine`).
 - `.bonus-btn` opens the bonus sheet. Once a bonus is set it shows the value: `.plus` is green (it adds points) and `.minus` is red (a negative score, like `.neg`).
-- `.tricks-check` adds up the tricks. `.over` turns it red when there are more tricks than cards.
+- `.tricks-check` (the `Tally` block) is a running tally under the rows, such as Skull King's tricks counted. `.over` turns it red.
 - `.in-progress` is the card for a game being kept on this device, with a thicker outline and bigger shadow.
 
 ### Small pieces
 - `.dot` is a player's colour, always outlined. `.dot.big` is the larger version.
-- `.tag` is a small gold label.
+- `.tag` is a small gold label. Several sit in a `.tags` row, like a game's scoring type, "Built in" and "Off" in Admin.
 - `.stepper` shows the steps in Log a game.
 - `.sign-toggle` is the ± button next to a score input, because phone number pads often have no minus key. It's pressed (`aria-pressed`, red) while the number is negative.
 - `.field` is a label above an input.

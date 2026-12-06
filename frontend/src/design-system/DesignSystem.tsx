@@ -2,10 +2,11 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Play, Player } from "../api";
 import PlayCard, { Crown } from "../components/PlayCard";
 import WinnerScreen from "../log/WinnerScreen";
-import InProgressCard from "../live/InProgressCard";
-import { BonusButton, Counter, ScoreRow, Standings } from "../live/LiveScorer";
-import RoundsPicker from "../live/RoundsPicker";
-import { newGame } from "../live/skullKing";
+import { newLive } from "../games/live";
+import { module as skullKingModule } from "../games/skull_king";
+import { BonusButton, CountControl, Counter, RoundPips, ScoreRow, Standings, Tally } from "../games/ui/blocks";
+import InProgressCard from "../games/ui/InProgressCard";
+import RoundsPicker from "../games/ui/RoundsPicker";
 import { useSheet } from "../useSheet";
 import stylesCss from "../styles.css?raw";
 import tokensCss from "../tokens.css?raw";
@@ -43,11 +44,14 @@ function play(id: number, game: string, scores: [number, number][], absent: numb
 const skullKing = play(1, "Skull King", [[1, 150], [2, 90], [3, 110], [4, -20]], [5, 6]);
 const tie = play(2, "Wingspan", [[4, 72], [5, 72], [6, 58]], [1, 2, 3]);
 
-// A Skull King game being scored live, two rounds in.
+// A Skull King game being scored live, two rounds in. Players are [bid, tricks, bonus].
 const live = (() => {
-  const g = newGame(1, "Skull King", "2026-11-28", [1, 2, 3, 4], [1, 2, 3, 4, 5]);
-  g.rounds[0] = { cards: 1, bids: { 1: 1, 2: 0, 3: 0, 4: 0 }, tricks: { 1: 1, 2: 0, 3: 0, 4: 0 }, bonus: {} };
-  g.rounds[1] = { cards: 2, bids: { 1: 1, 2: 1, 3: 0, 4: 0 }, tricks: { 1: 0, 2: 1, 3: 0, 4: 1 }, bonus: { 2: 30 } };
+  const g = newLive(skullKingModule, 1, "Skull King", "2026-11-28", [1, 2, 3, 4], skullKingModule.setup.rounds({ rounds: [1, 2, 3, 4, 5] }));
+  const fill = (i: number, rows: Record<number, [number, number, number]>) => {
+    for (const [id, [bid, tricks, bonus]] of Object.entries(rows)) g.rounds[i].inputs[Number(id)] = { bid, tricks, bonus };
+  };
+  fill(0, { 1: [1, 1, 0], 2: [0, 0, 0], 3: [0, 0, 0], 4: [0, 0, 0] });
+  fill(1, { 1: [1, 0, 0], 2: [1, 1, 30], 3: [0, 0, 0], 4: [0, 1, 0] });
   g.current = 2;
   g.savedAt = "2026-11-28T21:42:00";
   return g;
@@ -299,6 +303,14 @@ function Components() {
             <button className="link">Edit</button>
             <button className="link danger">Delete</button>
           </div>
+          <div className="list-row">
+            <span className="grow stack-4">
+              <span className="name">Skull King</span>
+              <span className="tags"><span className="tag">Highest score wins</span><span className="tag">Built in</span><span className="tag">Off</span></span>
+            </span>
+            <button className="link">Turn on</button>
+            <button className="link">Edit</button>
+          </div>
           <div className="recap-row">
             <div><div className="field-label muted">Game</div><div className="recap-value">Skull King</div></div>
             <button className="link">Change</button>
@@ -306,34 +318,37 @@ function Components() {
         </div>
       </div>
 
-      <h3>Keep score (live Skull King)</h3>
+      <h3>Keep score: shared blocks for game modules (src/games/ui/), shown with Skull King</h3>
       <div className="ds-grid">
         <div className="stack-12">
-          <RoundsPicker rounds={rounds} onChange={setRounds} />
-          <ol className="round-pips" aria-label="Round 3 of 5" style={{ margin: 0 }}>
-            <li className="done" /><li className="done" /><li className="current" /><li /><li />
-          </ol>
-          <Standings game={live} players={players} upTo={2} />
+          <RoundsPicker
+            all={[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]}
+            presets={[{ label: "1 to 5", rounds: [1, 2, 3, 4, 5] }, { label: "6 to 10", rounds: [6, 7, 8, 9, 10] }]}
+            rounds={rounds}
+            note={(n) => `${n} card${n === 1 ? "" : "s"}`}
+            onChange={setRounds}
+          />
+          <RoundPips count={5} current={2} />
+          <Standings rules={skullKingModule} game={live} players={players} upTo={2} />
         </div>
         <div className="stack-8">
           <ScoreRow name="Sam" color={player(2).color ?? ""} points={50}>
             <BonusButton name="Sam" bonus={30} onClick={() => {}} />
-            <span className="score-row-count">
-              <span className="counter-label">Tricks · bid 1</span>
+            <CountControl label="Tricks · bid 1">
               <Counter label="Sam's tricks" value={count} max={3} onChange={setCount} />
-            </span>
+            </CountControl>
           </ScoreRow>
           <div className="ds-row">
             <BonusButton name="Alex" bonus={0} onClick={() => {}} />
             <BonusButton name="Jo" bonus={20} onClick={() => {}} />
             <BonusButton name="Priya" bonus={-10} onClick={() => {}} />
           </div>
-          <div className="tricks-check"><span>Tricks counted</span><span>3 of 3 ✓</span></div>
-          <div className="tricks-check over"><span>Tricks counted</span><span>4 of 3</span></div>
+          <Tally label="Tricks counted" value="3 of 3 ✓" over={false} />
+          <Tally label="Tricks counted" value="4 of 3" over />
           <h4 className="log-title" style={{ margin: 0 }}>Round 3 <span className="log-title-note">· 3 cards</span></h4>
           <button type="button" className="link muted back-link">‹ Back to bids</button>
         </div>
-        <InProgressCard game={live} players={players} onAbandon={() => {}} />
+        <InProgressCard game={live} module={skullKingModule} players={players} onAbandon={() => {}} />
       </div>
 
       <h3>Small pieces</h3>
