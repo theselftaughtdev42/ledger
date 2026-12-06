@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
 
 from .colors import HEXES
 
@@ -66,6 +66,19 @@ class GameOut(BaseModel):
     id: int
     name: str
     scoring_type: str
+    # The built-in game's key, or None for a game an admin added.
+    built_in: str | None
+    enabled: bool
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def keeps_score(self) -> bool:
+        """Whether Keep score can score this game: it's built in."""
+        return self.built_in is not None
+
+
+class GameSwitch(BaseModel):
+    enabled: bool
 
 
 class ScoringTypeOut(BaseModel):
@@ -86,37 +99,33 @@ class ResultIn(BaseModel):
     won: bool = False
 
 
-# A bid or a count of tricks: never more than the most cards dealt in a round.
-Count = Annotated[int, Field(ge=0, le=20)]
-# The bonus sheet takes up to four digits, plus or minus.
-Bonus = Annotated[int, Field(ge=-9999, le=9999)]
+# A number on a round sheet. Each game's module narrows it (app.game_modules.Field).
+SheetInt = Annotated[int, Field(ge=-MAX_SCORE, le=MAX_SCORE)]
 
 
-class RoundIn(BaseModel):
+class SheetRound(BaseModel):
     """One round of a game scored live. Maps are keyed by player id."""
 
-    cards: int = Field(ge=1, le=20)
-    bids: dict[int, Count] = {}
-    tricks: dict[int, Count] = {}
-    # Anything typed on top of the round's points, plus or minus. Always counts.
-    bonus: dict[int, Bonus] = {}
-    points: dict[int, int] = {}
+    label: str = Field(min_length=1, max_length=40)
+    meta: dict[str, SheetInt]
+    inputs: dict[int, dict[str, SheetInt]]
+    points: dict[int, SheetInt]
 
-    @model_validator(mode="after")
-    def _fits_the_cards(self):
-        if any(n > self.cards for n in [*self.bids.values(), *self.tricks.values()]):
-            raise ValueError(f"A bid or trick count is more than the {self.cards} cards dealt")
-        if sum(self.tricks.values()) > self.cards:
-            raise ValueError(f"More tricks were won than the {self.cards} cards dealt")
-        return self
+
+class SheetIn(BaseModel):
+    """The round-by-round sheet, in the same shape for every built-in game."""
+
+    module: str = Field(min_length=1, max_length=40)
+    version: int = Field(ge=1, le=1000)
+    rounds: list[SheetRound] = Field(max_length=100)
 
 
 class PlayIn(BaseModel):
     game_id: int
     played_on: date
     results: list[ResultIn] = Field(min_length=2)
-    # Only for games scored live, round by round.
-    rounds: list[RoundIn] | None = Field(default=None, max_length=20)
+    # Only for built-in games scored live, round by round.
+    sheet: SheetIn | None = None
     # Picked by the device when a live game starts. Posting the same game again
     # (a retry after a lost reply) returns the play already saved.
     live_id: str | None = Field(default=None, min_length=8, max_length=64, pattern=r"^[A-Za-z0-9-]+$")
@@ -139,7 +148,7 @@ class PlayOut(BaseModel):
     results: list[ResultOut]
     winner_ids: list[int]
     absent_player_ids: list[int]
-    rounds: list[RoundIn] | None = None
+    sheet: SheetIn | None = None
 
 
 class WinsRow(BaseModel):
