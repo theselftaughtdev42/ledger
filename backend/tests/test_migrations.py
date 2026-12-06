@@ -158,3 +158,31 @@ def test_existing_players_keep_their_colour(tmp_path):
     # Same as the old order-based palette for the first 8, then new colours.
     assert colors == ["#FF8A5B", "#5BC0EB", "#9BE564", "#FFE27A", "#F7A1D3", "#B79CFF", "#7FE3D0", "#FFB86B", "#FF6F91"]
     assert _diff(engine) == []
+
+
+def test_old_round_sheets_are_dropped_and_skull_king_is_linked_not_duplicated(tmp_path):
+    from sqlalchemy.orm import Session
+
+    from alembic import command
+    from app.db import alembic_config
+    from app.game_modules import REGISTRY, sync_games
+
+    engine = make_engine(f"sqlite:///{tmp_path}/v5.db")
+    with engine.begin() as c:
+        command.upgrade(alembic_config(c), "0005")
+        c.execute(text("INSERT INTO players (name, color) VALUES ('Sam', '#FF8A5B'), ('Jo', '#5BC0EB')"))
+        c.execute(text("INSERT INTO games (name, scoring_type) VALUES ('Skull King', 'highest_score'), ('Catan', 'highest_score')"))
+        c.execute(text("INSERT INTO plays (game_id, played_on, rounds) VALUES (1, '2026-12-02', '[{\"cards\": 1}]')"))
+        c.execute(text("INSERT INTO results (play_id, player_id, score, rank, won) VALUES (1, 1, 5, 1, 1), (1, 2, -40, 2, 0)"))
+
+    migrate(engine)
+    assert _diff(engine) == []
+    with engine.connect() as c:
+        assert c.execute(text("SELECT sheet FROM plays")).scalars().all() == [None]
+        assert c.execute(text("SELECT player_id, score FROM results ORDER BY player_id")).all() == [(1, 5), (2, -40)]
+
+    with Session(engine) as s:
+        sync_games(s, {"skull_king": REGISTRY["skull_king"]})
+    with engine.connect() as c:
+        games = c.execute(text("SELECT id, name, built_in, enabled FROM games ORDER BY id")).all()
+    assert [tuple(g) for g in games] == [(1, "Skull King", "skull_king", 1), (2, "Catan", None, 1)]
